@@ -29,8 +29,8 @@ jobs:
         run: cp lib/main.dart /tmp/main.dart
 
       - name: Create Android project
-        run: flutter create --platforms=android --project-name chakaria_taxi_driver --org com.chakaria.taxi --no-pub .
-
+        run: flutter create --platforms=android --project-name driver --org com.chakaria.taxi --no-pub .
+        
       - name: Restore main.dart
         run: cp /tmp/main.dart lib/main.dart
 
