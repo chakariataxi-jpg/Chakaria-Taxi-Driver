@@ -31,8 +31,6 @@ class ChakariaTaxiDriver extends StatelessWidget {
 }
 
 class DriverMainPage extends StatefulWidget {
-
-class DriverMainPage extends StatefulWidget {
   const DriverMainPage({super.key});
 
   @override
@@ -101,7 +99,7 @@ class _DriverMainPageState extends State<DriverMainPage> {
       if (!mounted) return;
 
       setState(() => isOnline = previousStatus);
-      showMessage(context, 'অবস্থা সংরক্ষণ হয়নি: 
+      showMessage(context, 'অবস্থা সংরক্ষণ হয়নি: $e');
     }
   }
 
