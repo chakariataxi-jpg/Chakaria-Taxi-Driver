@@ -751,3 +751,140 @@ class _DriverLoginPageState extends State<DriverLoginPage> {
     );
   }
 }
+
+class DriverRegistrationPage extends StatefulWidget {
+  const DriverRegistrationPage({super.key});
+
+  @override
+  State<DriverRegistrationPage> createState() =>
+      _DriverRegistrationPageState();
+}
+
+class _DriverRegistrationPageState
+    extends State<DriverRegistrationPage> {
+  final nameController = TextEditingController();
+  final vehicleController = TextEditingController();
+  final numberController = TextEditingController();
+  final licenseController = TextEditingController();
+
+  bool loading = false;
+
+  Future<void> saveRegistration() async {
+    final user = FirebaseAuth.instance.currentUser;
+
+    if (user == null) {
+      showMessage(context, 'আগে লগইন করুন');
+      return;
+    }
+
+    if (nameController.text.trim().isEmpty ||
+        vehicleController.text.trim().isEmpty ||
+        numberController.text.trim().isEmpty ||
+        licenseController.text.trim().isEmpty) {
+      showMessage(context, 'সব তথ্য পূরণ করুন');
+      return;
+    }
+
+    setState(() => loading = true);
+
+    try {
+      await FirebaseFirestore.instance
+          .collection('drivers')
+          .doc(user.uid)
+          .set({
+        'name': nameController.text.trim(),
+        'phone': user.phoneNumber ?? '',
+        'vehicleType': vehicleController.text.trim(),
+        'vehicleNumber': numberController.text.trim(),
+        'licenseNumber': licenseController.text.trim(),
+        'status': 'pending',
+        'createdAt': FieldValue.serverTimestamp(),
+      });
+
+      if (!mounted) return;
+
+      Navigator.pushReplacement(
+        context,
+        MaterialPageRoute(
+          builder: (_) => const DriverMainPage(),
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      showMessage(context, 'তথ্য সংরক্ষণ হয়নি: $e');
+    } finally {
+      if (mounted) setState(() => loading = false);
+    }
+  }
+
+  @override
+  void dispose() {
+    nameController.dispose();
+    vehicleController.dispose();
+    numberController.dispose();
+    licenseController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('ড্রাইভার রেজিস্ট্রেশন')),
+      body: ListView(
+        padding: const EdgeInsets.all(20),
+        children: [
+          const Text(
+            'আপনার তথ্য দিন',
+            style: TextStyle(
+              fontSize: 22,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+          const SizedBox(height: 20),
+          TextField(
+            controller: nameController,
+            decoration: const InputDecoration(
+              labelText: 'ড্রাইভারের নাম',
+              border: OutlineInputBorder(),
+            ),
+          ),
+          const SizedBox(height: 14),
+          TextField(
+            controller: vehicleController,
+            decoration: const InputDecoration(
+              labelText: 'গাড়ির ধরন',
+              hintText: 'যেমন: সিএনজি, কার, মাইক্রোবাস',
+              border: OutlineInputBorder(),
+            ),
+          ),
+          const SizedBox(height: 14),
+          TextField(
+            controller: numberController,
+            decoration: const InputDecoration(
+              labelText: 'গাড়ির নম্বর',
+              border: OutlineInputBorder(),
+            ),
+          ),
+          const SizedBox(height: 14),
+          TextField(
+            controller: licenseController,
+            decoration: const InputDecoration(
+              labelText: 'ড্রাইভিং লাইসেন্স নম্বর',
+              border: OutlineInputBorder(),
+            ),
+          ),
+          const SizedBox(height: 22),
+          SizedBox(
+            width: double.infinity,
+            child: FilledButton(
+              onPressed: loading ? null : saveRegistration,
+              child: Text(
+                loading ? 'সংরক্ষণ হচ্ছে...' : 'রেজিস্ট্রেশন সম্পন্ন করুন',
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
