@@ -1,3 +1,4 @@
+
 name: chakaria_taxi_driver
 description: Chakaria Taxi Driver App
 publish_to: 'none'
@@ -10,6 +11,9 @@ dependencies:
   flutter:
     sdk: flutter
   cupertino_icons: ^1.0.8
+  firebase_core: ^3.15.2
+  firebase_auth: ^5.7.0
+  cloud_firestore: ^5.6.12
 
 dev_dependencies:
   flutter_test:
@@ -18,3 +22,4 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
+  
