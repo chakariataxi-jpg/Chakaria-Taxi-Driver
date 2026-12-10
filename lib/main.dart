@@ -343,12 +343,17 @@ class RideTab extends StatelessWidget {
                   fontWeight: FontWeight.bold,
                 ),
               ),
+
               const SizedBox(height: 12),
+
               Text('বর্তমান রাইডের অবস্থা: $status'),
+
               const SizedBox(height: 18),
 
               if (snapshot.connectionState == ConnectionState.waiting)
-                const Center(child: CircularProgressIndicator()),
+                const Center(
+                  child: CircularProgressIndicator(),
+                ),
 
               if (snapshot.hasError)
                 const Card(
@@ -365,7 +370,9 @@ class RideTab extends StatelessWidget {
                 const Card(
                   child: Padding(
                     padding: EdgeInsets.all(18),
-                    child: Text('এখনো কোনো নতুন বুকিং নেই।'),
+                    child: Text(
+                      'এখনো কোনো নতুন বুকিং নেই।',
+                    ),
                   ),
                 ),
 
@@ -383,37 +390,66 @@ class RideTab extends StatelessWidget {
                           const Text(
                             'নতুন রাইড',
                             style: TextStyle(
-                              fontSize: 19,
+                              fontSize: 20,
                               fontWeight: FontWeight.bold,
                             ),
                           ),
+
                           const SizedBox(height: 12),
-                          Text('যাত্রা শুরু: ${data['pickup'] ?? ''}'),
+
+                          Text(
+                            'যাত্রা শুরু: ${data['pickup'] ?? ''}',
+                          ),
+
                           const SizedBox(height: 8),
-                          Text('গন্তব্য: ${data['destination'] ?? ''}'),
+
+                          Text(
+                            'গন্তব্য: ${data['destination'] ?? ''}',
+                          ),
+
                           const SizedBox(height: 8),
-                          Text('গাড়ি: ${data['vehicle'] ?? ''}'),
+
+                          Text(
+                            'গাড়ি: ${data['vehicle'] ?? ''}',
+                          ),
+
                           const SizedBox(height: 8),
-                          Text('পেমেন্ট: ${data['payment'] ?? ''}'),
+
+                          Text(
+                            'পেমেন্ট: ${data['payment'] ?? ''}',
+                          ),
+
                           const SizedBox(height: 16),
+
                           SizedBox(
                             width: double.infinity,
                             child: FilledButton(
                               onPressed: () async {
                                 try {
+                                  final driverId = FirebaseAuth
+                                      .instance.currentUser!.uid;
+
                                   await booking.reference.update({
                                     'status': 'accepted',
-                                    'driverId':
-                                        FirebaseAuth.instance.currentUser!.uid,
+                                    'driverId': driverId,
                                     'updatedAt':
                                         FieldValue.serverTimestamp(),
                                   });
 
-                                  onStatusChanged('রাইড গ্রহণ করা হয়েছে');
-
-                                  showMessage(
-                                    context,
+                                  onStatusChanged(
                                     'রাইড গ্রহণ করা হয়েছে',
+                                  );
+
+                                  if (!context.mounted) return;
+
+                                  Navigator.push(
+                                    context,
+                                    MaterialPageRoute(
+                                      builder: (_) =>
+                                          DriverRideDetailsPage(
+                                        bookingData: data,
+                                      ),
+                                    ),
                                   );
                                 } catch (e) {
                                   showMessage(
@@ -422,7 +458,9 @@ class RideTab extends StatelessWidget {
                                   );
                                 }
                               },
-                              child: const Text('রাইড গ্রহণ করুন'),
+                              child: const Text(
+                                'রাইড গ্রহণ করুন',
+                              ),
                             ),
                           ),
                         ],
@@ -1016,6 +1054,50 @@ class _DriverRegistrationPageState
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+class DriverRideDetailsPage extends StatelessWidget {
+  final Map<String, dynamic> bookingData;
+
+  const DriverRideDetailsPage({
+    super.key,
+    required this.bookingData,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('রাইডের বিস্তারিত'),
+        backgroundColor: green,
+        foregroundColor: Colors.white,
+      ),
+      body: Padding(
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Text(
+              'রাইড গ্রহণ করা হয়েছে',
+              style: TextStyle(
+                fontSize: 22,
+                fontWeight: FontWeight.bold,
+                color: green,
+              ),
+            ),
+            const SizedBox(height: 25),
+            Text('যাত্রা শুরু: ${bookingData['pickup'] ?? ''}'),
+            const SizedBox(height: 15),
+            Text('গন্তব্য: ${bookingData['destination'] ?? ''}'),
+            const SizedBox(height: 15),
+            Text('গাড়ি: ${bookingData['vehicle'] ?? ''}'),
+            const SizedBox(height: 15),
+            Text('পেমেন্ট: ${bookingData['payment'] ?? ''}'),
+          ],
+        ),
       ),
     );
   }
