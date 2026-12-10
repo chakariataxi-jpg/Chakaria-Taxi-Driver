@@ -591,3 +591,162 @@ void showMessage(BuildContext context, String message) {
     SnackBar(content: Text(message)),
   );
 }
+
+class DriverLoginPage extends StatefulWidget {
+  const DriverLoginPage({super.key});
+
+  @override
+  State<DriverLoginPage> createState() => _DriverLoginPageState();
+}
+
+class _DriverLoginPageState extends State<DriverLoginPage> {
+  final phoneController = TextEditingController();
+  final otpController = TextEditingController();
+
+  String verificationId = '';
+  bool otpSent = false;
+  bool loading = false;
+
+  Future<void> sendOtp() async {
+    final phone = phoneController.text.trim();
+
+    if (phone.isEmpty) {
+      showMessage(context, 'মোবাইল নম্বর লিখুন');
+      return;
+    }
+
+    setState(() => loading = true);
+
+    await FirebaseAuth.instance.verifyPhoneNumber(
+      phoneNumber: phone,
+      verificationCompleted: (credential) async {
+        try {
+          await FirebaseAuth.instance.signInWithCredential(credential);
+          if (!mounted) return;
+          Navigator.pushReplacement(
+            context,
+            MaterialPageRoute(
+              builder: (_) => const DriverMainPage(),
+            ),
+          );
+        } catch (e) {
+          if (mounted) showMessage(context, 'লগইন হয়নি: $e');
+        }
+      },
+      verificationFailed: (e) {
+        if (!mounted) return;
+        setState(() => loading = false);
+        showMessage(context, 'সমস্যা হয়েছে: ${e.message}');
+      },
+      codeSent: (id, token) {
+        if (!mounted) return;
+        setState(() {
+          verificationId = id;
+          otpSent = true;
+          loading = false;
+        });
+        showMessage(context, 'OTP পাঠানো হয়েছে');
+      },
+      codeAutoRetrievalTimeout: (id) {
+        verificationId = id;
+      },
+    );
+  }
+
+  Future<void> verifyOtp() async {
+    if (otpController.text.trim().isEmpty ||
+        verificationId.isEmpty) {
+      showMessage(context, 'OTP কোড লিখুন');
+      return;
+    }
+
+    setState(() => loading = true);
+
+    try {
+      final credential = PhoneAuthProvider.credential(
+        verificationId: verificationId,
+        smsCode: otpController.text.trim(),
+      );
+
+      await FirebaseAuth.instance.signInWithCredential(credential);
+
+      if (!mounted) return;
+
+      Navigator.pushReplacement(
+        context,
+        MaterialPageRoute(
+          builder: (_) => const DriverMainPage(),
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => loading = false);
+      showMessage(context, 'OTP সঠিক নয়: $e');
+    }
+  }
+
+  @override
+  void dispose() {
+    phoneController.dispose();
+    otpController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('ড্রাইভার লগইন')),
+      body: Padding(
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            const Icon(Icons.local_taxi,
+                size: 65, color: green),
+            const SizedBox(height: 20),
+            const Text(
+              'Chakaria Taxi Driver',
+              style: TextStyle(
+                  fontSize: 23, fontWeight: FontWeight.bold),
+            ),
+            const SizedBox(height: 25),
+            TextField(
+              controller: phoneController,
+              keyboardType: TextInputType.phone,
+              decoration: const InputDecoration(
+                labelText: 'মোবাইল নম্বর',
+                hintText: '+8801600835618',
+                border: OutlineInputBorder(),
+              ),
+            ),
+            if (otpSent) ...[
+              const SizedBox(height: 15),
+              TextField(
+                controller: otpController,
+                keyboardType: TextInputType.number,
+                decoration: const InputDecoration(
+                  labelText: 'OTP কোড',
+                  border: OutlineInputBorder(),
+                ),
+              ),
+            ],
+            const SizedBox(height: 20),
+            SizedBox(
+              width: double.infinity,
+              child: ElevatedButton(
+                onPressed: loading
+                    ? null
+                    : otpSent ? verifyOtp : sendOtp,
+                child: Text(
+                  loading
+                      ? 'অপেক্ষা করুন...'
+                      : otpSent ? 'লগইন করুন' : 'OTP পাঠান',
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
