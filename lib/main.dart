@@ -607,6 +607,41 @@ class _DriverLoginPageState extends State<DriverLoginPage> {
   String verificationId = '';
   bool otpSent = false;
   bool loading = false;
+  
+    Future<void> openNextPage() async {
+    final user = FirebaseAuth.instance.currentUser;
+
+    if (user == null) return;
+
+    try {
+      final doc = await FirebaseFirestore.instance
+          .collection('drivers')
+          .doc(user.uid)
+          .get();
+
+      if (!mounted) return;
+
+      if (doc.exists) {
+        Navigator.pushReplacement(
+          context,
+          MaterialPageRoute(
+            builder: (_) => const DriverMainPage(),
+          ),
+        );
+      } else {
+        Navigator.pushReplacement(
+          context,
+          MaterialPageRoute(
+            builder: (_) => const DriverRegistrationPage(),
+          ),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        showMessage(context, 'তথ্য যাচাই করা যায়নি: $e');
+      }
+    }
+  }
 
   Future<void> sendOtp() async {
     final phone = phoneController.text.trim();
@@ -621,19 +656,14 @@ class _DriverLoginPageState extends State<DriverLoginPage> {
     await FirebaseAuth.instance.verifyPhoneNumber(
       phoneNumber: phone,
       verificationCompleted: (credential) async {
-        try {
-          await FirebaseAuth.instance.signInWithCredential(credential);
-          if (!mounted) return;
-          Navigator.pushReplacement(
-            context,
-            MaterialPageRoute(
-              builder: (_) => const DriverMainPage(),
-            ),
-          );
-        } catch (e) {
-          if (mounted) showMessage(context, 'লগইন হয়নি: $e');
-        }
-      },
+  try {
+    await FirebaseAuth.instance.signInWithCredential(credential);
+    if (!mounted) return;
+    await openNextPage();
+  } catch (e) {
+    if (mounted) showMessage(context, 'লগইন হয়নি: $e');
+  }
+},
       verificationFailed: (e) {
         if (!mounted) return;
         setState(() => loading = false);
@@ -673,12 +703,8 @@ class _DriverLoginPageState extends State<DriverLoginPage> {
 
       if (!mounted) return;
 
-      Navigator.pushReplacement(
-        context,
-        MaterialPageRoute(
-          builder: (_) => const DriverMainPage(),
-        ),
-      );
+      await openNextPage();
+      
     } catch (e) {
       if (!mounted) return;
       setState(() => loading = false);
