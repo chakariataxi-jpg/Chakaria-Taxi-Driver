@@ -17,14 +17,9 @@ class ChakariaTaxiDriver extends StatelessWidget {
       debugShowCheckedModeBanner: false,
       title: 'Chakaria Taxi Driver',
       theme: ThemeData(
-        colorSchemeSeed: green,
+        colorScheme: ColorScheme.fromSeed(seedColor: green),
         scaffoldBackgroundColor: const Color(0xFFF5F8F6),
         useMaterial3: true,
-        appBarTheme: const AppBarTheme(
-          backgroundColor: green,
-          foregroundColor: Colors.white,
-          centerTitle: false,
-        ),
       ),
       home: const DriverMainPage(),
     );
@@ -40,71 +35,54 @@ class DriverMainPage extends StatefulWidget {
 
 class _DriverMainPageState extends State<DriverMainPage> {
   int selectedIndex = 0;
-  bool online = false;
-  String rideStatus = 'কোনো চলমান রাইড নেই';
+  bool isOnline = false;
+  String rideStatus = 'নতুন রাইডের অপেক্ষায়';
 
-  final List<String> titles = [
-    'চালক হোম',
-    'আমার রাইড',
-    'গাড়ির তথ্য',
-    'আয়ের হিসাব',
-    'আমার প্রোফাইল',
+  final List<Widget> pages = const [
+    HomeTab(),
+    RideTab(),
+    VehicleTab(),
+    EarningsTab(),
+    ProfileTab(),
   ];
-
-  void acceptRide() {
-    setState(() {
-      rideStatus = 'রাইড গ্রহণ করা হয়েছে';
-    });
-  }
-
-  void updateRide(String status) {
-    setState(() {
-      rideStatus = status;
-    });
-  }
 
   @override
   Widget build(BuildContext context) {
-    final pages = [
-      HomeTab(
-        online: online,
-        rideStatus: rideStatus,
-        onOnlineChanged: (value) {
-          setState(() => online = value);
-        },
-        onAccept: acceptRide,
-      ),
-      RideTab(
-        rideStatus: rideStatus,
-        onUpdate: updateRide,
-      ),
-      const VehicleTab(),
-      const EarningsTab(),
-      const ProfileTab(),
-    ];
-
     return Scaffold(
-      appBar: AppBar(
-        title: Text(titles[selectedIndex]),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.notifications_outlined),
-            onPressed: () {
-              showMessage(context, 'নতুন নোটিফিকেশন নেই');
-            },
-          ),
-        ],
-      ),
       body: IndexedStack(
         index: selectedIndex,
-        children: pages,
+        children: [
+          HomeTab(
+            isOnline: isOnline,
+            onOnlineChanged: (value) {
+              setState(() => isOnline = value);
+            },
+            rideStatus: rideStatus,
+            onAccept: () {
+              if (!isOnline) {
+                showMessage(context, 'আগে অনলাইন চালু করুন');
+                return;
+              }
+              setState(() => rideStatus = 'রাইড গ্রহণ করা হয়েছে');
+              showMessage(context, 'রাইড গ্রহণ করা হয়েছে');
+            },
+          ),
+          RideTab(
+            status: rideStatus,
+            onStatusChanged: (value) {
+              setState(() => rideStatus = value);
+            },
+          ),
+          pages[2],
+          pages[3],
+          pages[4],
+        ],
       ),
       bottomNavigationBar: NavigationBar(
         selectedIndex: selectedIndex,
         onDestinationSelected: (index) {
           setState(() => selectedIndex = index);
         },
-        indicatorColor: green.withOpacity(0.15),
         destinations: const [
           NavigationDestination(
             icon: Icon(Icons.home_outlined),
@@ -112,23 +90,20 @@ class _DriverMainPageState extends State<DriverMainPage> {
             label: 'হোম',
           ),
           NavigationDestination(
-            icon: Icon(Icons.directions_car_outlined),
-            selectedIcon: Icon(Icons.directions_car),
+            icon: Icon(Icons.local_taxi_outlined),
+            selectedIcon: Icon(Icons.local_taxi),
             label: 'রাইড',
           ),
           NavigationDestination(
-            icon: Icon(Icons.car_repair_outlined),
-            selectedIcon: Icon(Icons.car_repair),
+            icon: Icon(Icons.directions_car_outlined),
             label: 'গাড়ি',
           ),
           NavigationDestination(
             icon: Icon(Icons.account_balance_wallet_outlined),
-            selectedIcon: Icon(Icons.account_balance_wallet),
             label: 'আয়',
           ),
           NavigationDestination(
             icon: Icon(Icons.person_outline),
-            selectedIcon: Icon(Icons.person),
             label: 'প্রোফাইল',
           ),
         ],
@@ -138,177 +113,235 @@ class _DriverMainPageState extends State<DriverMainPage> {
 }
 
 class HomeTab extends StatelessWidget {
-  final bool online;
-  final String rideStatus;
+  final bool isOnline;
   final ValueChanged<bool> onOnlineChanged;
+  final String rideStatus;
   final VoidCallback onAccept;
 
   const HomeTab({
     super.key,
-    required this.online,
-    required this.rideStatus,
+    required this.isOnline,
     required this.onOnlineChanged,
+    required this.rideStatus,
     required this.onAccept,
   });
 
   @override
   Widget build(BuildContext context) {
-    return ListView(
-      padding: const EdgeInsets.all(16),
-      children: [
-        Container(
-          padding: const EdgeInsets.all(20),
-          decoration: BoxDecoration(
-            color: green,
-            borderRadius: BorderRadius.circular(18),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Text(
-                'Chakaria Taxi Driver',
-                style: TextStyle(color: Colors.white, fontSize: 20,
-                  fontWeight: FontWeight.bold),
-              ),
-              const SizedBox(height: 12),
-              Text(
-                online ? 'আপনি এখন অনলাইন' : 'আপনি এখন অফলাইন',
-                style: const TextStyle(color: Colors.white, fontSize: 16),
-              ),
-              SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                title: const Text('অনলাইন চালু করুন',
-                    style: TextStyle(color: Colors.white)),
-                value: online,
-                activeThumbColor: Colors.white,
-                onChanged: onOnlineChanged,
-              ),
-            ],
-          ),
-        ),
-        const SizedBox(height: 20),
-        const Row(
-          children: [
-            Expanded(
-              child: StatCard(
-                title: 'আজকের আয়',
-                value: '৳ ০',
-                icon: Icons.payments,
-              ),
+    return SafeArea(
+      child: ListView(
+        padding: const EdgeInsets.all(18),
+        children: [
+          const Text(
+            'Chakaria Taxi',
+            style: TextStyle(
+              fontSize: 25,
+              fontWeight: FontWeight.bold,
+              color: darkGreen,
             ),
-            SizedBox(width: 12),
-            Expanded(
-              child: StatCard(
-                title: 'আজকের রাইড',
-                value: '০',
-                icon: Icons.local_taxi,
-              ),
+          ),
+          const Text('ড্রাইভার ড্যাশবোর্ড'),
+          const SizedBox(height: 20),
+          Container(
+            padding: const EdgeInsets.all(18),
+            decoration: BoxDecoration(
+              color: isOnline ? green : Colors.blueGrey,
+              borderRadius: BorderRadius.circular(18),
             ),
-          ],
-        ),
-        const SizedBox(height: 20),
-        const Text('নতুন রাইডের অনুরোধ',
-            style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-        const SizedBox(height: 10),
-        Card(
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+            child: Row(
               children: [
-                const Text('যাত্রীর অনুরোধ',
-                    style: TextStyle(fontWeight: FontWeight.bold)),
-                const SizedBox(height: 12),
-                const Text('📍 যাত্রা শুরু: চাকরিয়া'),
-                const SizedBox(height: 8),
-                const Text('📍 গন্তব্য: কক্সবাজার'),
-                const SizedBox(height: 8),
-                const Text('🚕 গাড়ি: কার'),
-                const SizedBox(height: 8),
-                const Text('💰 ভাড়া: পরবর্তীতে নির্ধারিত হবে'),
-                const SizedBox(height: 12),
-                SizedBox(
-                  width: double.infinity,
-                  child: FilledButton(
-                    onPressed: online
-                        ? onAccept
-                        : () => showMessage(
-                            context, 'রাইড পেতে আগে অনলাইন করুন'),
-                    child: const Text('রাইড গ্রহণ করুন'),
+                const Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'আপনার অবস্থা',
+                        style: TextStyle(color: Colors.white),
+                      ),
+                      SizedBox(height: 6),
+                      Text(
+                        'অনলাইন / অফলাইন',
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontSize: 20,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ],
                   ),
+                ),
+                Switch(
+                  value: isOnline,
+                  onChanged: onOnlineChanged,
+                  activeColor: Colors.white,
                 ),
               ],
             ),
           ),
-        ),
-        const SizedBox(height: 12),
-        Card(
-          child: ListTile(
-            leading: const Icon(Icons.info_outline, color: green),
-            title: const Text('রাইডের অবস্থা'),
-            subtitle: Text(rideStatus),
+          const SizedBox(height: 18),
+          Row(
+            children: [
+              Expanded(
+                child: StatCard(
+                  title: 'আজকের আয়',
+                  value: '৳ ০',
+                  icon: Icons.payments,
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: StatCard(
+                  title: 'আজকের রাইড',
+                  value: '০',
+                  icon: Icons.local_taxi,
+                ),
+              ),
+            ],
           ),
-        ),
-      ],
+          const SizedBox(height: 22),
+          const Text(
+            'নতুন রাইডের অনুরোধ',
+            style: TextStyle(fontSize: 19, fontWeight: FontWeight.bold),
+          ),
+          const SizedBox(height: 12),
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Row(
+                    children: [
+                      Icon(Icons.location_on, color: green),
+                      SizedBox(width: 8),
+                      Text('চকরিয়া'),
+                    ],
+                  ),
+                  const Padding(
+                    padding: EdgeInsets.only(left: 10),
+                    child: Icon(Icons.more_vert, color: Colors.grey),
+                  ),
+                  const Row(
+                    children: [
+                      Icon(Icons.flag, color: Colors.red),
+                      SizedBox(width: 8),
+                      Text('কক্সবাজার'),
+                    ],
+                  ),
+                  const Divider(height: 25),
+                  Text('বর্তমান অবস্থা: $rideStatus'),
+                  const SizedBox(height: 12),
+                  SizedBox(
+                    width: double.infinity,
+                    child: FilledButton(
+                      onPressed: onAccept,
+                      child: const Text('রাইড গ্রহণ করুন'),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 16),
+          const Text(
+            'আপনার কাজের অগ্রগতি',
+            style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+          ),
+          const SizedBox(height: 10),
+          const ListTile(
+            leading: Icon(Icons.verified_user, color: green),
+            title: Text('ড্রাইভার অ্যাকাউন্ট'),
+            subtitle: Text('প্রোফাইল সম্পূর্ণ করুন'),
+          ),
+        ],
+      ),
     );
   }
 }
 
 class RideTab extends StatelessWidget {
-  final String rideStatus;
-  final ValueChanged<String> onUpdate;
+  final String status;
+  final ValueChanged<String> onStatusChanged;
 
   const RideTab({
     super.key,
-    required this.rideStatus,
-    required this.onUpdate,
+    required this.status,
+    required this.onStatusChanged,
   });
 
   @override
   Widget build(BuildContext context) {
-    return ListView(
-      padding: const EdgeInsets.all(16),
-      children: [
-        const Text('রাইড পরিচালনা',
-            style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
-        const SizedBox(height: 16),
-        Card(
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text('বর্তমান রাইডের অবস্থা'),
-                const SizedBox(height: 10),
-                Text(rideStatus,
+    return SafeArea(
+      child: ListView(
+        padding: const EdgeInsets.all(18),
+        children: [
+          const Text(
+            'আমার রাইড',
+            style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
+          ),
+          const SizedBox(height: 16),
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(18),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text(
+                    'বর্তমান রাইড',
+                    style: TextStyle(fontSize: 19, fontWeight: FontWeight.bold),
+                  ),
+                  const SizedBox(height: 14),
+                  const Text('চকরিয়া → কক্সবাজার'),
+                  const SizedBox(height: 10),
+                  Text(
+                    'অবস্থা: $status',
                     style: const TextStyle(
-                        color: green, fontWeight: FontWeight.bold)),
-                const Divider(height: 28),
-                StatusButton(
-                  title: 'যাত্রা শুরু করুন',
-                  onPressed: () => onUpdate('যাত্রা শুরু হয়েছে'),
-                ),
-                StatusButton(
-                  title: 'যাত্রা সম্পন্ন করুন',
-                  onPressed: () => onUpdate('যাত্রা সম্পন্ন হয়েছে'),
-                ),
-                StatusButton(
-                  title: 'রাইড বাতিল করুন',
-                  onPressed: () => onUpdate('রাইড বাতিল করা হয়েছে'),
-                ),
-              ],
+                      color: green,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  const SizedBox(height: 18),
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      FilledButton(
+                        onPressed: () {
+                          onStatusChanged('যাত্রা শুরু হয়েছে');
+                          showMessage(context, 'যাত্রা শুরু হয়েছে');
+                        },
+                        child: const Text('শুরু করুন'),
+                      ),
+                      FilledButton(
+                        onPressed: () {
+                          onStatusChanged('রাইড সম্পন্ন হয়েছে');
+                          showMessage(context, 'রাইড সম্পন্ন হয়েছে');
+                        },
+                        child: const Text('সম্পন্ন'),
+                      ),
+                      OutlinedButton(
+                        onPressed: () {
+                          onStatusChanged('রাইড বাতিল হয়েছে');
+                          showMessage(context, 'রাইড বাতিল হয়েছে');
+                        },
+                        child: const Text('বাতিল'),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
             ),
           ),
-        ),
-        const SizedBox(height: 16),
-        const Card(
-          child: ListTile(
-            leading: Icon(Icons.history, color: green),
-            title: Text('রাইডের ইতিহাস'),
-            subtitle: Text('সম্পন্ন ও বাতিল রাইড এখানে দেখা যাবে।'),
+          const SizedBox(height: 16),
+          const Card(
+            child: ListTile(
+              leading: Icon(Icons.history, color: green),
+              title: Text('রাইডের ইতিহাস'),
+              subtitle: Text('এখনো কোনো রাইডের তথ্য নেই'),
+            ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }
@@ -318,35 +351,38 @@ class VehicleTab extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ListView(
-      padding: const EdgeInsets.all(16),
-      children: [
-        const Text('গাড়ির তথ্য',
-            style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
-        const SizedBox(height: 16),
-        const VehicleInfoCard(
-          icon: Icons.directions_car,
-          title: 'গাড়ির ধরন',
-          value: 'নির্বাচন করা হয়নি',
-        ),
-        const VehicleInfoCard(
-          icon: Icons.confirmation_number,
-          title: 'গাড়ির নম্বর',
-          value: 'তথ্য যোগ করা হয়নি',
-        ),
-        const VehicleInfoCard(
-          icon: Icons.description,
-          title: 'গাড়ির কাগজপত্র',
-          value: 'আপলোড করা হয়নি',
-        ),
-        const SizedBox(height: 16),
-        FilledButton.icon(
-          onPressed: () => showMessage(
-              context, 'গাড়ির তথ্য যুক্ত করার ব্যবস্থা পরে চালু হবে'),
-          icon: const Icon(Icons.edit),
-          label: const Text('গাড়ির তথ্য যোগ করুন'),
-        ),
-      ],
+    return SafeArea(
+      child: ListView(
+        padding: const EdgeInsets.all(18),
+        children: [
+          const Text(
+            'আমার গাড়ি',
+            style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
+          ),
+          const SizedBox(height: 16),
+          const VehicleInfoCard(
+            icon: Icons.directions_car,
+            title: 'গাড়ির ধরন',
+            value: 'তথ্য যোগ করা হয়নি',
+          ),
+          const VehicleInfoCard(
+            icon: Icons.confirmation_number,
+            title: 'গাড়ির নম্বর',
+            value: 'তথ্য যোগ করা হয়নি',
+          ),
+          const VehicleInfoCard(
+            icon: Icons.event,
+            title: 'গাড়ির কাগজপত্র',
+            value: 'তথ্য যোগ করা হয়নি',
+          ),
+          const SizedBox(height: 15),
+          FilledButton.icon(
+            onPressed: () => showMessage(context, 'গাড়ির তথ্য যোগ করার ব্যবস্থা পরে যুক্ত হবে'),
+            icon: const Icon(Icons.add),
+            label: const Text('গাড়ির তথ্য যোগ করুন'),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -356,65 +392,62 @@ class EarningsTab extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ListView(
-      padding: const EdgeInsets.all(16),
-      children: [
-        const Text('আয়ের হিসাব',
-            style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
-        const SizedBox(height: 16),
-        Container(
-          padding: const EdgeInsets.all(24),
-          decoration: BoxDecoration(
-            color: green,
-            borderRadius: BorderRadius.circular(18),
+    return SafeArea(
+      child: ListView(
+        padding: const EdgeInsets.all(18),
+        children: [
+          const Text(
+            'আমার আয়',
+            style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
           ),
-          child: const Column(
-            children: [
-              Text('মোট আয়',
-                  style: TextStyle(color: Colors.white, fontSize: 16)),
-              SizedBox(height: 10),
-              Text('৳ ০',
-                  style: TextStyle(color: Colors.white, fontSize: 34,
-                    fontWeight: FontWeight.bold)),
-            ],
-          ),
-        ),
-        const SizedBox(height: 16),
-        const Row(
-          children: [
-            Expanded(
-              child: StatCard(
-                title: 'দৈনিক আয়',
-                value: '৳ ০',
-                icon: Icons.today,
-              ),
+          const SizedBox(height: 18),
+          Container(
+            padding: const EdgeInsets.all(22),
+            decoration: BoxDecoration(
+              color: green,
+              borderRadius: BorderRadius.circular(18),
             ),
-            SizedBox(width: 12),
-            Expanded(
-              child: StatCard(
-                title: 'মাসিক আয়',
-                value: '৳ ০',
-                icon: Icons.calendar_month,
-              ),
+            child: const Column(
+              children: [
+                Text('মোট আয়', style: TextStyle(color: Colors.white)),
+                SizedBox(height: 8),
+                Text(
+                  '৳ ০',
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontSize: 32,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+              ],
             ),
-          ],
-        ),
-        const SizedBox(height: 16),
-        const Card(
-          child: ListTile(
-            leading: Icon(Icons.account_balance_wallet, color: green),
-            title: Text('পেমেন্ট পদ্ধতি'),
-            subtitle: Text('Cash, bKash ও Nagad'),
           ),
-        ),
-        const Card(
-          child: ListTile(
-            leading: Icon(Icons.receipt_long, color: green),
-            title: Text('লেনদেনের ইতিহাস'),
-            subtitle: Text('এখনো কোনো লেনদেন নেই'),
+          const SizedBox(height: 18),
+          const StatCard(
+            title: 'আজকের আয়',
+            value: '৳ ০',
+            icon: Icons.today,
           ),
-        ),
-      ],
+          const SizedBox(height: 12),
+          const StatCard(
+            title: 'সম্পন্ন রাইড',
+            value: '০',
+            icon: Icons.check_circle_outline,
+          ),
+          const SizedBox(height: 18),
+          const Text(
+            'পেমেন্ট পদ্ধতি',
+            style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+          ),
+          const Card(
+            child: ListTile(
+              leading: Icon(Icons.account_balance_wallet, color: green),
+              title: Text('বিকাশ / নগদ / ক্যাশ'),
+              subtitle: Text('পেমেন্ট তথ্য পরে যুক্ত হবে'),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -424,53 +457,56 @@ class ProfileTab extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ListView(
-      padding: const EdgeInsets.all(16),
-      children: [
-        const CircleAvatar(
-          radius: 42,
-          backgroundColor: green,
-          child: Icon(Icons.person, color: Colors.white, size: 48),
-        ),
-        const SizedBox(height: 12),
-        const Center(
-          child: Text('চালকের নাম',
-              style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
-        ),
-        const Center(child: Text('মোবাইল নম্বর যোগ করা হয়নি')),
-        const SizedBox(height: 20),
-        const ProfileMenu(
-          icon: Icons.person_outline,
-          title: 'ব্যক্তিগত তথ্য',
-        ),
-        const ProfileMenu(
-          icon: Icons.verified_user_outlined,
-          title: 'পরিচয় যাচাই',
-        ),
-        const ProfileMenu(
-          icon: Icons.support_agent,
-          title: 'সহায়তা কেন্দ্র',
-        ),
-        const ProfileMenu(
-          icon: Icons.settings_outlined,
-          title: 'সেটিংস',
-        ),
-        const ProfileMenu(
-          icon: Icons.policy_outlined,
-          title: 'শর্তাবলি ও গোপনীয়তা',
-        ),
-        const SizedBox(height: 16),
-        OutlinedButton.icon(
-          onPressed: () => showMessage(
-              context, 'লগআউট ব্যবস্থা পরে চালু হবে'),
-          icon: const Icon(Icons.logout),
-          label: const Text('লগআউট'),
-        ),
-        const SizedBox(height: 20),
-        const Center(
-          child: Text('Chakaria Taxi Driver • Version 1.0.0'),
-        ),
-      ],
+    return SafeArea(
+      child: ListView(
+        padding: const EdgeInsets.all(18),
+        children: [
+          const Text(
+            'আমার প্রোফাইল',
+            style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
+          ),
+          const SizedBox(height: 20),
+          const CircleAvatar(
+            radius: 42,
+            backgroundColor: green,
+            child: Icon(Icons.person, size: 48, color: Colors.white),
+          ),
+          const SizedBox(height: 12),
+          const Center(
+            child: Text(
+              'ড্রাইভারের নাম',
+              style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+            ),
+          ),
+          const Center(child: Text('মোবাইল নম্বর যোগ করা হয়নি')),
+          const SizedBox(height: 20),
+          ProfileMenu(
+            icon: Icons.person_outline,
+            title: 'ব্যক্তিগত তথ্য',
+            onTap: () => showMessage(context, 'ব্যক্তিগত তথ্য'),
+          ),
+          ProfileMenu(
+            icon: Icons.description_outlined,
+            title: 'ডকুমেন্ট',
+            onTap: () => showMessage(context, 'ডকুমেন্ট'),
+          ),
+          ProfileMenu(
+            icon: Icons.help_outline,
+            title: 'সহায়তা কেন্দ্র',
+            onTap: () => showMessage(context, 'সহায়তা কেন্দ্র'),
+          ),
+          ProfileMenu(
+            icon: Icons.settings_outlined,
+            title: 'সেটিংস',
+            onTap: () => showMessage(context, 'সেটিংস'),
+          ),
+          ProfileMenu(
+            icon: Icons.logout,
+            title: 'লগআউট',
+            onTap: () => showMessage(context, 'লগআউট ব্যবস্থা পরে যুক্ত হবে'),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -493,40 +529,20 @@ class StatCard extends StatelessWidget {
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Icon(icon, color: green, size: 28),
-            const SizedBox(height: 8),
-            Text(title),
-            const SizedBox(height: 6),
-            Text(value,
-                style: const TextStyle(
-                    fontSize: 20, fontWeight: FontWeight.bold)),
+            const SizedBox(height: 10),
+            Text(title, style: const TextStyle(color: Colors.grey)),
+            const SizedBox(height: 5),
+            Text(
+              value,
+              style: const TextStyle(
+                fontSize: 21,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
           ],
-        ),
-      ),
-    );
-  }
-}
-
-class StatusButton extends StatelessWidget {
-  final String title;
-  final VoidCallback onPressed;
-
-  const StatusButton({
-    super.key,
-    required this.title,
-    required this.onPressed,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 10),
-      child: SizedBox(
-        width: double.infinity,
-        child: OutlinedButton(
-          onPressed: onPressed,
-          child: Text(title),
         ),
       ),
     );
@@ -552,7 +568,6 @@ class VehicleInfoCard extends StatelessWidget {
         leading: Icon(icon, color: green),
         title: Text(title),
         subtitle: Text(value),
-        trailing: const Icon(Icons.chevron_right),
       ),
     );
   }
@@ -561,11 +576,13 @@ class VehicleInfoCard extends StatelessWidget {
 class ProfileMenu extends StatelessWidget {
   final IconData icon;
   final String title;
+  final VoidCallback onTap;
 
   const ProfileMenu({
     super.key,
     required this.icon,
     required this.title,
+    required this.onTap,
   });
 
   @override
@@ -575,7 +592,7 @@ class ProfileMenu extends StatelessWidget {
         leading: Icon(icon, color: green),
         title: Text(title),
         trailing: const Icon(Icons.chevron_right),
-        onTap: () {},
+        onTap: onTap,
       ),
     );
   }
