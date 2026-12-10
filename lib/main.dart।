@@ -1,0 +1,588 @@
+
+import 'package:flutter/material.dart';
+
+void main() {
+  runApp(const ChakariaTaxiDriver());
+}
+
+const green = Color(0xFF168A52);
+const darkGreen = Color(0xFF106B40);
+
+class ChakariaTaxiDriver extends StatelessWidget {
+  const ChakariaTaxiDriver({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return MaterialApp(
+      debugShowCheckedModeBanner: false,
+      title: 'Chakaria Taxi Driver',
+      theme: ThemeData(
+        colorSchemeSeed: green,
+        scaffoldBackgroundColor: const Color(0xFFF5F8F6),
+        useMaterial3: true,
+        appBarTheme: const AppBarTheme(
+          backgroundColor: green,
+          foregroundColor: Colors.white,
+          centerTitle: false,
+        ),
+      ),
+      home: const DriverMainPage(),
+    );
+  }
+}
+
+class DriverMainPage extends StatefulWidget {
+  const DriverMainPage({super.key});
+
+  @override
+  State<DriverMainPage> createState() => _DriverMainPageState();
+}
+
+class _DriverMainPageState extends State<DriverMainPage> {
+  int selectedIndex = 0;
+  bool online = false;
+  String rideStatus = 'কোনো চলমান রাইড নেই';
+
+  final List<String> titles = [
+    'চালক হোম',
+    'আমার রাইড',
+    'গাড়ির তথ্য',
+    'আয়ের হিসাব',
+    'আমার প্রোফাইল',
+  ];
+
+  void acceptRide() {
+    setState(() {
+      rideStatus = 'রাইড গ্রহণ করা হয়েছে';
+    });
+  }
+
+  void updateRide(String status) {
+    setState(() {
+      rideStatus = status;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final pages = [
+      HomeTab(
+        online: online,
+        rideStatus: rideStatus,
+        onOnlineChanged: (value) {
+          setState(() => online = value);
+        },
+        onAccept: acceptRide,
+      ),
+      RideTab(
+        rideStatus: rideStatus,
+        onUpdate: updateRide,
+      ),
+      const VehicleTab(),
+      const EarningsTab(),
+      const ProfileTab(),
+    ];
+
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(titles[selectedIndex]),
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.notifications_outlined),
+            onPressed: () {
+              showMessage(context, 'নতুন নোটিফিকেশন নেই');
+            },
+          ),
+        ],
+      ),
+      body: IndexedStack(
+        index: selectedIndex,
+        children: pages,
+      ),
+      bottomNavigationBar: NavigationBar(
+        selectedIndex: selectedIndex,
+        onDestinationSelected: (index) {
+          setState(() => selectedIndex = index);
+        },
+        indicatorColor: green.withOpacity(0.15),
+        destinations: const [
+          NavigationDestination(
+            icon: Icon(Icons.home_outlined),
+            selectedIcon: Icon(Icons.home),
+            label: 'হোম',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.directions_car_outlined),
+            selectedIcon: Icon(Icons.directions_car),
+            label: 'রাইড',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.car_repair_outlined),
+            selectedIcon: Icon(Icons.car_repair),
+            label: 'গাড়ি',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.account_balance_wallet_outlined),
+            selectedIcon: Icon(Icons.account_balance_wallet),
+            label: 'আয়',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.person_outline),
+            selectedIcon: Icon(Icons.person),
+            label: 'প্রোফাইল',
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class HomeTab extends StatelessWidget {
+  final bool online;
+  final String rideStatus;
+  final ValueChanged<bool> onOnlineChanged;
+  final VoidCallback onAccept;
+
+  const HomeTab({
+    super.key,
+    required this.online,
+    required this.rideStatus,
+    required this.onOnlineChanged,
+    required this.onAccept,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return ListView(
+      padding: const EdgeInsets.all(16),
+      children: [
+        Container(
+          padding: const EdgeInsets.all(20),
+          decoration: BoxDecoration(
+            color: green,
+            borderRadius: BorderRadius.circular(18),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'Chakaria Taxi Driver',
+                style: TextStyle(color: Colors.white, fontSize: 20,
+                  fontWeight: FontWeight.bold),
+              ),
+              const SizedBox(height: 12),
+              Text(
+                online ? 'আপনি এখন অনলাইন' : 'আপনি এখন অফলাইন',
+                style: const TextStyle(color: Colors.white, fontSize: 16),
+              ),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('অনলাইন চালু করুন',
+                    style: TextStyle(color: Colors.white)),
+                value: online,
+                activeThumbColor: Colors.white,
+                onChanged: onOnlineChanged,
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 20),
+        const Row(
+          children: [
+            Expanded(
+              child: StatCard(
+                title: 'আজকের আয়',
+                value: '৳ ০',
+                icon: Icons.payments,
+              ),
+            ),
+            SizedBox(width: 12),
+            Expanded(
+              child: StatCard(
+                title: 'আজকের রাইড',
+                value: '০',
+                icon: Icons.local_taxi,
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 20),
+        const Text('নতুন রাইডের অনুরোধ',
+            style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+        const SizedBox(height: 10),
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text('যাত্রীর অনুরোধ',
+                    style: TextStyle(fontWeight: FontWeight.bold)),
+                const SizedBox(height: 12),
+                const Text('📍 যাত্রা শুরু: চাকরিয়া'),
+                const SizedBox(height: 8),
+                const Text('📍 গন্তব্য: কক্সবাজার'),
+                const SizedBox(height: 8),
+                const Text('🚕 গাড়ি: কার'),
+                const SizedBox(height: 8),
+                const Text('💰 ভাড়া: পরবর্তীতে নির্ধারিত হবে'),
+                const SizedBox(height: 12),
+                SizedBox(
+                  width: double.infinity,
+                  child: FilledButton(
+                    onPressed: online
+                        ? onAccept
+                        : () => showMessage(
+                            context, 'রাইড পেতে আগে অনলাইন করুন'),
+                    child: const Text('রাইড গ্রহণ করুন'),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 12),
+        Card(
+          child: ListTile(
+            leading: const Icon(Icons.info_outline, color: green),
+            title: const Text('রাইডের অবস্থা'),
+            subtitle: Text(rideStatus),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class RideTab extends StatelessWidget {
+  final String rideStatus;
+  final ValueChanged<String> onUpdate;
+
+  const RideTab({
+    super.key,
+    required this.rideStatus,
+    required this.onUpdate,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return ListView(
+      padding: const EdgeInsets.all(16),
+      children: [
+        const Text('রাইড পরিচালনা',
+            style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
+        const SizedBox(height: 16),
+        Card(
+          child: Padding(
+            padding: const EdgeInsets.all(16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Text('বর্তমান রাইডের অবস্থা'),
+                const SizedBox(height: 10),
+                Text(rideStatus,
+                    style: const TextStyle(
+                        color: green, fontWeight: FontWeight.bold)),
+                const Divider(height: 28),
+                StatusButton(
+                  title: 'যাত্রা শুরু করুন',
+                  onPressed: () => onUpdate('যাত্রা শুরু হয়েছে'),
+                ),
+                StatusButton(
+                  title: 'যাত্রা সম্পন্ন করুন',
+                  onPressed: () => onUpdate('যাত্রা সম্পন্ন হয়েছে'),
+                ),
+                StatusButton(
+                  title: 'রাইড বাতিল করুন',
+                  onPressed: () => onUpdate('রাইড বাতিল করা হয়েছে'),
+                ),
+              ],
+            ),
+          ),
+        ),
+        const SizedBox(height: 16),
+        const Card(
+          child: ListTile(
+            leading: Icon(Icons.history, color: green),
+            title: Text('রাইডের ইতিহাস'),
+            subtitle: Text('সম্পন্ন ও বাতিল রাইড এখানে দেখা যাবে।'),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class VehicleTab extends StatelessWidget {
+  const VehicleTab({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return ListView(
+      padding: const EdgeInsets.all(16),
+      children: [
+        const Text('গাড়ির তথ্য',
+            style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
+        const SizedBox(height: 16),
+        const VehicleInfoCard(
+          icon: Icons.directions_car,
+          title: 'গাড়ির ধরন',
+          value: 'নির্বাচন করা হয়নি',
+        ),
+        const VehicleInfoCard(
+          icon: Icons.confirmation_number,
+          title: 'গাড়ির নম্বর',
+          value: 'তথ্য যোগ করা হয়নি',
+        ),
+        const VehicleInfoCard(
+          icon: Icons.description,
+          title: 'গাড়ির কাগজপত্র',
+          value: 'আপলোড করা হয়নি',
+        ),
+        const SizedBox(height: 16),
+        FilledButton.icon(
+          onPressed: () => showMessage(
+              context, 'গাড়ির তথ্য যুক্ত করার ব্যবস্থা পরে চালু হবে'),
+          icon: const Icon(Icons.edit),
+          label: const Text('গাড়ির তথ্য যোগ করুন'),
+        ),
+      ],
+    );
+  }
+}
+
+class EarningsTab extends StatelessWidget {
+  const EarningsTab({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return ListView(
+      padding: const EdgeInsets.all(16),
+      children: [
+        const Text('আয়ের হিসাব',
+            style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
+        const SizedBox(height: 16),
+        Container(
+          padding: const EdgeInsets.all(24),
+          decoration: BoxDecoration(
+            color: green,
+            borderRadius: BorderRadius.circular(18),
+          ),
+          child: const Column(
+            children: [
+              Text('মোট আয়',
+                  style: TextStyle(color: Colors.white, fontSize: 16)),
+              SizedBox(height: 10),
+              Text('৳ ০',
+                  style: TextStyle(color: Colors.white, fontSize: 34,
+                    fontWeight: FontWeight.bold)),
+            ],
+          ),
+        ),
+        const SizedBox(height: 16),
+        const Row(
+          children: [
+            Expanded(
+              child: StatCard(
+                title: 'দৈনিক আয়',
+                value: '৳ ০',
+                icon: Icons.today,
+              ),
+            ),
+            SizedBox(width: 12),
+            Expanded(
+              child: StatCard(
+                title: 'মাসিক আয়',
+                value: '৳ ০',
+                icon: Icons.calendar_month,
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 16),
+        const Card(
+          child: ListTile(
+            leading: Icon(Icons.account_balance_wallet, color: green),
+            title: Text('পেমেন্ট পদ্ধতি'),
+            subtitle: Text('Cash, bKash ও Nagad'),
+          ),
+        ),
+        const Card(
+          child: ListTile(
+            leading: Icon(Icons.receipt_long, color: green),
+            title: Text('লেনদেনের ইতিহাস'),
+            subtitle: Text('এখনো কোনো লেনদেন নেই'),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class ProfileTab extends StatelessWidget {
+  const ProfileTab({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return ListView(
+      padding: const EdgeInsets.all(16),
+      children: [
+        const CircleAvatar(
+          radius: 42,
+          backgroundColor: green,
+          child: Icon(Icons.person, color: Colors.white, size: 48),
+        ),
+        const SizedBox(height: 12),
+        const Center(
+          child: Text('চালকের নাম',
+              style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
+        ),
+        const Center(child: Text('মোবাইল নম্বর যোগ করা হয়নি')),
+        const SizedBox(height: 20),
+        const ProfileMenu(
+          icon: Icons.person_outline,
+          title: 'ব্যক্তিগত তথ্য',
+        ),
+        const ProfileMenu(
+          icon: Icons.verified_user_outlined,
+          title: 'পরিচয় যাচাই',
+        ),
+        const ProfileMenu(
+          icon: Icons.support_agent,
+          title: 'সহায়তা কেন্দ্র',
+        ),
+        const ProfileMenu(
+          icon: Icons.settings_outlined,
+          title: 'সেটিংস',
+        ),
+        const ProfileMenu(
+          icon: Icons.policy_outlined,
+          title: 'শর্তাবলি ও গোপনীয়তা',
+        ),
+        const SizedBox(height: 16),
+        OutlinedButton.icon(
+          onPressed: () => showMessage(
+              context, 'লগআউট ব্যবস্থা পরে চালু হবে'),
+          icon: const Icon(Icons.logout),
+          label: const Text('লগআউট'),
+        ),
+        const SizedBox(height: 20),
+        const Center(
+          child: Text('Chakaria Taxi Driver • Version 1.0.0'),
+        ),
+      ],
+    );
+  }
+}
+
+class StatCard extends StatelessWidget {
+  final String title;
+  final String value;
+  final IconData icon;
+
+  const StatCard({
+    super.key,
+    required this.title,
+    required this.value,
+    required this.icon,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          children: [
+            Icon(icon, color: green, size: 28),
+            const SizedBox(height: 8),
+            Text(title),
+            const SizedBox(height: 6),
+            Text(value,
+                style: const TextStyle(
+                    fontSize: 20, fontWeight: FontWeight.bold)),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class StatusButton extends StatelessWidget {
+  final String title;
+  final VoidCallback onPressed;
+
+  const StatusButton({
+    super.key,
+    required this.title,
+    required this.onPressed,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: SizedBox(
+        width: double.infinity,
+        child: OutlinedButton(
+          onPressed: onPressed,
+          child: Text(title),
+        ),
+      ),
+    );
+  }
+}
+
+class VehicleInfoCard extends StatelessWidget {
+  final IconData icon;
+  final String title;
+  final String value;
+
+  const VehicleInfoCard({
+    super.key,
+    required this.icon,
+    required this.title,
+    required this.value,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      child: ListTile(
+        leading: Icon(icon, color: green),
+        title: Text(title),
+        subtitle: Text(value),
+        trailing: const Icon(Icons.chevron_right),
+      ),
+    );
+  }
+}
+
+class ProfileMenu extends StatelessWidget {
+  final IconData icon;
+  final String title;
+
+  const ProfileMenu({
+    super.key,
+    required this.icon,
+    required this.title,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      child: ListTile(
+        leading: Icon(icon, color: green),
+        title: Text(title),
+        trailing: const Icon(Icons.chevron_right),
+        onTap: () {},
+      ),
+    );
+  }
+}
+
+void showMessage(BuildContext context, String message) {
+  ScaffoldMessenger.of(context).showSnackBar(
+    SnackBar(content: Text(message)),
+  );
+}
