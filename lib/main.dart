@@ -24,7 +24,7 @@ class ChakariaTaxiDriver extends StatelessWidget {
         scaffoldBackgroundColor: const Color(0xFFF5F8F6),
         useMaterial3: true,
       ),
-      home: const DriverMainPage(),
+      home: const DriverLoginPage(),
     );
   }
 }
