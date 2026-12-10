@@ -313,7 +313,6 @@ class HomeTab extends StatelessWidget {
     );
   }
 }
-
 class RideTab extends StatelessWidget {
   final String status;
   final ValueChanged<String> onStatusChanged;
@@ -360,7 +359,7 @@ class RideTab extends StatelessWidget {
                   child: Padding(
                     padding: EdgeInsets.all(16),
                     child: Text(
-                      'বুকিং লোড হচ্ছে না। অনলাইন চালু আছে কি না দেখুন।',
+                      'বুকিং লোড হচ্ছে না। ইন্টারনেট সংযোগ পরীক্ষা করুন।',
                     ),
                   ),
                 ),
@@ -426,12 +425,20 @@ class RideTab extends StatelessWidget {
                             child: FilledButton(
                               onPressed: () async {
                                 try {
-                                  final driverId = FirebaseAuth
-                                      .instance.currentUser!.uid;
+                                  final user =
+                                      FirebaseAuth.instance.currentUser;
+
+                                  if (user == null) {
+                                    showMessage(
+                                      context,
+                                      'আগে লগইন করুন',
+                                    );
+                                    return;
+                                  }
 
                                   await booking.reference.update({
                                     'status': 'accepted',
-                                    'driverId': driverId,
+                                    'driverId': user.uid,
                                     'updatedAt':
                                         FieldValue.serverTimestamp(),
                                   });
@@ -447,14 +454,18 @@ class RideTab extends StatelessWidget {
                                     MaterialPageRoute(
                                       builder: (_) =>
                                           DriverRideDetailsPage(
-                                        bookingData: data,
+                                        bookingData: {
+                                          ...data,
+                                          'status': 'accepted',
+                                        },
+                                        bookingId: booking.id,
                                       ),
                                     ),
                                   );
                                 } catch (e) {
                                   showMessage(
                                     context,
-                                    'রাইড গ্রহণ করা যায়নি। আবার চেষ্টা করুন।',
+                                    'রাইড গ্রহণ করা যায়নি: $e',
                                   );
                                 }
                               },
@@ -1059,13 +1070,74 @@ class _DriverRegistrationPageState
   }
 }
 
-class DriverRideDetailsPage extends StatelessWidget {
+class DriverRideDetailsPage extends StatefulWidget {
   final Map<String, dynamic> bookingData;
+  final String bookingId;
 
   const DriverRideDetailsPage({
     super.key,
     required this.bookingData,
+    required this.bookingId,
   });
+
+  @override
+  State<DriverRideDetailsPage> createState() =>
+      _DriverRideDetailsPageState();
+}
+
+class _DriverRideDetailsPageState
+    extends State<DriverRideDetailsPage> {
+  late String rideStatus;
+  bool loading = false;
+
+  @override
+  void initState() {
+    super.initState();
+    rideStatus = 'accepted';
+  }
+
+  Future<void> updateRideStatus(String newStatus) async {
+    if (loading) return;
+
+    setState(() {
+      loading = true;
+    });
+
+    try {
+      await FirebaseFirestore.instance
+          .collection('bookings')
+          .doc(widget.bookingId)
+          .update({
+        'status': newStatus,
+        'updatedAt': FieldValue.serverTimestamp(),
+      });
+
+      if (!mounted) return;
+
+      setState(() {
+        rideStatus = newStatus;
+        loading = false;
+      });
+
+      showMessage(
+        context,
+        newStatus == 'started'
+            ? 'যাত্রা শুরু হয়েছে'
+            : 'যাত্রা সম্পন্ন হয়েছে',
+      );
+    } catch (e) {
+      if (!mounted) return;
+
+      setState(() {
+        loading = false;
+      });
+
+      showMessage(
+        context,
+        'অবস্থা পরিবর্তন করা যায়নি: $e',
+      );
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -1075,30 +1147,91 @@ class DriverRideDetailsPage extends StatelessWidget {
         backgroundColor: green,
         foregroundColor: Colors.white,
       ),
-      body: Padding(
+      body: ListView(
         padding: const EdgeInsets.all(20),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text(
-              'রাইড গ্রহণ করা হয়েছে',
-              style: TextStyle(
-                fontSize: 22,
-                fontWeight: FontWeight.bold,
-                color: green,
+        children: [
+          const Text(
+            'রাইডের তথ্য',
+            style: TextStyle(
+              fontSize: 23,
+              fontWeight: FontWeight.bold,
+              color: green,
+            ),
+          ),
+
+          const SizedBox(height: 20),
+
+          Text(
+            'বর্তমান অবস্থা: $rideStatus',
+            style: const TextStyle(
+              fontSize: 18,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+
+          const SizedBox(height: 20),
+
+          Text(
+            'যাত্রা শুরু: ${widget.bookingData['pickup'] ?? ''}',
+          ),
+
+          const SizedBox(height: 15),
+
+          Text(
+            'গন্তব্য: ${widget.bookingData['destination'] ?? ''}',
+          ),
+
+          const SizedBox(height: 15),
+
+          Text(
+            'গাড়ি: ${widget.bookingData['vehicle'] ?? ''}',
+          ),
+
+          const SizedBox(height: 15),
+
+          Text(
+            'পেমেন্ট: ${widget.bookingData['payment'] ?? ''}',
+          ),
+
+          const SizedBox(height: 30),
+
+          if (loading)
+            const Center(
+              child: CircularProgressIndicator(),
+            ),
+
+          if (!loading && rideStatus == 'accepted')
+            SizedBox(
+              width: double.infinity,
+              child: FilledButton(
+                onPressed: () => updateRideStatus('started'),
+                child: const Text('যাত্রা শুরু করুন'),
               ),
             ),
-            const SizedBox(height: 25),
-            Text('যাত্রা শুরু: ${bookingData['pickup'] ?? ''}'),
-            const SizedBox(height: 15),
-            Text('গন্তব্য: ${bookingData['destination'] ?? ''}'),
-            const SizedBox(height: 15),
-            Text('গাড়ি: ${bookingData['vehicle'] ?? ''}'),
-            const SizedBox(height: 15),
-            Text('পেমেন্ট: ${bookingData['payment'] ?? ''}'),
-          ],
-        ),
+
+          if (!loading && rideStatus == 'started')
+            SizedBox(
+              width: double.infinity,
+              child: FilledButton(
+                onPressed: () => updateRideStatus('completed'),
+                child: const Text('যাত্রা সম্পন্ন করুন'),
+              ),
+            ),
+
+          if (rideStatus == 'completed')
+            const Center(
+              child: Text(
+                'রাইড সফলভাবে সম্পন্ন হয়েছে!',
+                style: TextStyle(
+                  fontSize: 20,
+                  fontWeight: FontWeight.bold,
+                  color: green,
+                ),
+              ),
+            ),
+        ],
       ),
     );
   }
 }
+
