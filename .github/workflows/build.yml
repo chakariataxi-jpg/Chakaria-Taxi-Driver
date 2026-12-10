@@ -29,7 +29,12 @@ jobs:
         run: cp lib/main.dart /tmp/main.dart
 
       - name: Create Android project
-        run: flutter create --platforms=android --project-name driver --org com.chakaria.taxi --no-pub .
+        run: flutter create --platforms=android --project-name driver --org com.chakariataxi --no-pub .
+
+      - name: Copy Firebase configuration
+        run: |
+          mkdir -p android/app
+          cp google-services.json android/app/google-services.json
 
       - name: Configure Firebase Google Services
         run: |
