@@ -327,69 +327,112 @@ class RideTab extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return SafeArea(
-      child: ListView(
-        padding: const EdgeInsets.all(18),
-        children: [
-          const Text(
-            'আমার রাইড',
-            style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold),
-          ),
-          const SizedBox(height: 16),
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(18),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Text(
-                    'বর্তমান রাইড',
-                    style: TextStyle(fontSize: 19, fontWeight: FontWeight.bold),
-                  ),
-                  const SizedBox(height: 14),
-                  const Text('চকরিয়া → কক্সবাজার'),
-                  const SizedBox(height: 10),
-                  Text('অবস্থা: $status'),
-                  const SizedBox(height: 18),
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: [
-                      FilledButton(
-                        onPressed: () {
-                          onStatusChanged('যাত্রা শুরু হয়েছে');
-                          showMessage(context, 'যাত্রা শুরু হয়েছে');
-                        },
-                        child: const Text('শুরু করুন'),
-                      ),
-                      FilledButton(
-                        onPressed: () {
-                          onStatusChanged('রাইড সম্পন্ন হয়েছে');
-                          showMessage(context, 'রাইড সম্পন্ন হয়েছে');
-                        },
-                        child: const Text('সম্পন্ন'),
-                      ),
-                      OutlinedButton(
-                        onPressed: () {
-                          onStatusChanged('রাইড বাতিল হয়েছে');
-                          showMessage(context, 'রাইড বাতিল হয়েছে');
-                        },
-                        child: const Text('বাতিল'),
-                      ),
-                    ],
-                  ),
-                ],
+      child: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+        stream: FirebaseFirestore.instance
+            .collection('bookings')
+            .where('status', isEqualTo: 'requested')
+            .snapshots(),
+        builder: (context, snapshot) {
+          return ListView(
+            padding: const EdgeInsets.all(18),
+            children: [
+              const Text(
+                'নতুন যাত্রীর বুকিং',
+                style: TextStyle(
+                  fontSize: 24,
+                  fontWeight: FontWeight.bold,
+                ),
               ),
-            ),
-          ),
-          const SizedBox(height: 16),
-          const Card(
-            child: ListTile(
-              leading: Icon(Icons.history, color: green),
-              title: Text('রাইডের ইতিহাস'),
-              subtitle: Text('এখনো কোনো রাইডের তথ্য নেই'),
-            ),
-          ),
-        ],
+              const SizedBox(height: 12),
+              Text('বর্তমান রাইডের অবস্থা: $status'),
+              const SizedBox(height: 18),
+
+              if (snapshot.connectionState == ConnectionState.waiting)
+                const Center(child: CircularProgressIndicator()),
+
+              if (snapshot.hasError)
+                const Card(
+                  child: Padding(
+                    padding: EdgeInsets.all(16),
+                    child: Text(
+                      'বুকিং লোড হচ্ছে না। অনলাইন চালু আছে কি না দেখুন।',
+                    ),
+                  ),
+                ),
+
+              if (snapshot.hasData &&
+                  snapshot.data!.docs.isEmpty)
+                const Card(
+                  child: Padding(
+                    padding: EdgeInsets.all(18),
+                    child: Text('এখনো কোনো নতুন বুকিং নেই।'),
+                  ),
+                ),
+
+              if (snapshot.hasData)
+                ...snapshot.data!.docs.map((booking) {
+                  final data = booking.data();
+
+                  return Card(
+                    margin: const EdgeInsets.only(bottom: 14),
+                    child: Padding(
+                      padding: const EdgeInsets.all(16),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text(
+                            'নতুন রাইড',
+                            style: TextStyle(
+                              fontSize: 19,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                          const SizedBox(height: 12),
+                          Text('যাত্রা শুরু: ${data['pickup'] ?? ''}'),
+                          const SizedBox(height: 8),
+                          Text('গন্তব্য: ${data['destination'] ?? ''}'),
+                          const SizedBox(height: 8),
+                          Text('গাড়ি: ${data['vehicle'] ?? ''}'),
+                          const SizedBox(height: 8),
+                          Text('পেমেন্ট: ${data['payment'] ?? ''}'),
+                          const SizedBox(height: 16),
+                          SizedBox(
+                            width: double.infinity,
+                            child: FilledButton(
+                              onPressed: () async {
+                                try {
+                                  await booking.reference.update({
+                                    'status': 'accepted',
+                                    'driverId':
+                                        FirebaseAuth.instance.currentUser!.uid,
+                                    'updatedAt':
+                                        FieldValue.serverTimestamp(),
+                                  });
+
+                                  onStatusChanged('রাইড গ্রহণ করা হয়েছে');
+
+                                  showMessage(
+                                    context,
+                                    'রাইড গ্রহণ করা হয়েছে',
+                                  );
+                                } catch (e) {
+                                  showMessage(
+                                    context,
+                                    'রাইড গ্রহণ করা যায়নি। আবার চেষ্টা করুন।',
+                                  );
+                                }
+                              },
+                              child: const Text('রাইড গ্রহণ করুন'),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  );
+                }),
+            ],
+          );
+        },
       ),
     );
   }
