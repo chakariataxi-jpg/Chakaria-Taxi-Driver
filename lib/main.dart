@@ -326,115 +326,6 @@ class RideTab extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return SafeArea(
-      child: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-        stream: FirebaseFirestore.instance
-            .collection('bookings')
-            .where('status', isEqualTo: 'requested')
-            .snapshots(),
-        builder: (context, snapshot) {
-          return ListView(
-            padding: const EdgeInsets.all(18),
-            children: [
-              const Text(
-                'নতুন যাত্রীর বুকিং',
-                style: TextStyle(
-                  fontSize: 24,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-
-              const SizedBox(height: 12),
-
-              Text('বর্তমান রাইডের অবস্থা: $status'),
-
-              const SizedBox(height: 18),
-
-              if (snapshot.connectionState == ConnectionState.waiting)
-                const Center(
-                  child: CircularProgressIndicator(),
-                ),
-
-              if (snapshot.hasError)
-                const Card(
-                  child: Padding(
-                    padding: EdgeInsets.all(16),
-                    child: Text(
-                      'বুকিং লোড হচ্ছে না। ইন্টারনেট সংযোগ পরীক্ষা করুন।',
-                    ),
-                  ),
-                ),
-
-              if (snapshot.hasData &&
-                  snapshot.data!.docs.isEmpty)
-                const Card(
-                  child: Padding(
-                    padding: EdgeInsets.all(18),
-                    child: Text(
-                      'এখনো কোনো নতুন বুকিং নেই।',
-                    ),
-                  ),
-                ),
-
-              if (snapshot.hasData)
-                ...snapshot.data!.docs.map((booking) {
-                  final data = booking.data();
-
-                  return Card(
-                    margin: const EdgeInsets.only(bottom: 14),
-                    child: Padding(
-                      padding: const EdgeInsets.all(16),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          const Text(
-                            'নতুন রাইড',
-                            style: TextStyle(
-                              fontSize: 20,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-
-                          const SizedBox(height: 12),
-
-                          Text(
-                            'যাত্রা শুরু: ${data['pickup'] ?? ''}',
-                          ),
-
-                          const SizedBox(height: 8),
-
-                          Text(
-                            'গন্তব্য: ${data['destination'] ?? ''}',
-                          ),
-
-                          const SizedBox(height: 8),
-
-                          Text(
-                            'গাড়ি: ${data['vehicle'] ?? ''}',
-                          ),
-
-                          const SizedBox(height: 8),
-
-                          Text(
-                            'পেমেন্ট: ${data['payment'] ?? ''}',
-                          ),
-
-                          const SizedBox(height: 16),
-
-                          SizedBox(
-
-class RideTab extends StatelessWidget {
-  final String status;
-  final ValueChanged<String> onStatusChanged;
-
-  const RideTab({
-    super.key,
-    required this.status,
-    required this.onStatusChanged,
-  });
-
-  @override
-  Widget build(BuildContext context) {
     final user = FirebaseAuth.instance.currentUser;
 
     if (user == null) {
@@ -1282,9 +1173,9 @@ class _DriverRideDetailsPageState
 
   @override
   void initState() {
-    super.initState();
-    rideStatus = 'accepted';
-  }
+   super.initState();
+   rideStatus = widget.bookingData['status'] ?? 'accepted';
+}
 
   Future<void> updateRideStatus(String newStatus) async {
     if (loading) return;
