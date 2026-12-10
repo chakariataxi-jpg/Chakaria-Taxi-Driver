@@ -31,6 +31,8 @@ class ChakariaTaxiDriver extends StatelessWidget {
 }
 
 class DriverMainPage extends StatefulWidget {
+
+class DriverMainPage extends StatefulWidget {
   const DriverMainPage({super.key});
 
   @override
@@ -43,11 +45,72 @@ class _DriverMainPageState extends State<DriverMainPage> {
   String rideStatus = 'নতুন রাইডের অপেক্ষায়';
 
   @override
+  void initState() {
+    super.initState();
+    loadOnlineStatus();
+  }
+
+  Future<void> loadOnlineStatus() async {
+    final user = FirebaseAuth.instance.currentUser;
+    if (user == null) return;
+
+    try {
+      final doc = await FirebaseFirestore.instance
+          .collection('drivers')
+          .doc(user.uid)
+          .get();
+
+      if (!mounted) return;
+
+      if (doc.exists) {
+        setState(() {
+          isOnline = doc.data()?['online'] == true;
+        });
+      }
+    } catch (e) {
+      if (mounted) {
+        showMessage(context, 'অবস্থা লোড করা যায়নি');
+      }
+    }
+  }
+
+  Future<void> updateOnlineStatus(bool value) async {
+    final user = FirebaseAuth.instance.currentUser;
+    if (user == null) return;
+
+    final previousStatus = isOnline;
+
+    setState(() => isOnline = value);
+
+    try {
+      await FirebaseFirestore.instance
+          .collection('drivers')
+          .doc(user.uid)
+          .update({
+        'online': value,
+        'updatedAt': FieldValue.serverTimestamp(),
+      });
+
+      if (mounted) {
+        showMessage(
+          context,
+          value ? 'আপনি এখন অনলাইন' : 'আপনি এখন অফলাইন',
+        );
+      }
+    } catch (e) {
+      if (!mounted) return;
+
+      setState(() => isOnline = previousStatus);
+      showMessage(context, 'অবস্থা সংরক্ষণ হয়নি: 
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
     final pages = [
       HomeTab(
         isOnline: isOnline,
-        onOnlineChanged: (value) => setState(() => isOnline = value),
+        onOnlineChanged: updateOnlineStatus,
         rideStatus: rideStatus,
         onAccept: () {
           if (!isOnline) {
@@ -60,7 +123,9 @@ class _DriverMainPageState extends State<DriverMainPage> {
       ),
       RideTab(
         status: rideStatus,
-        onStatusChanged: (value) => setState(() => rideStatus = value),
+        onStatusChanged: (value) {
+          setState(() => rideStatus = value);
+        },
       ),
       const VehicleTab(),
       const EarningsTab(),
