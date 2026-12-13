@@ -428,13 +428,27 @@ class RideTab extends StatelessWidget {
                               child: FilledButton(
                                 onPressed: () async {
                                   try {
-                                    await booking.reference.update({
-                                      'status': 'accepted',
-                                      'driverId': user.uid,
-                                      'updatedAt':
-                                          FieldValue.serverTimestamp(),
-                                    });
+                                    final driverDoc = await FirebaseFirestore.instance
+                                      .collection('drivers')
+                                      .doc(user.uid)
+                                      .get();
 
+                                    if (!driverDoc.exists) {
+                                      throw Exception('ড্রাইভারের তথ্য পাওয়া যায়নি');
+                                    } 
+
+                                    final driverData = driverDoc.data()!;
+
+                                    await booking.reference.update({
+                                     'status': 'accepted',
+                                     'driverId': user.uid,
+                                     'driverName': driverData['name'] ?? '',
+                                     'driverPhone': driverData['phone'] ?? '',
+                                     'vehicleType': driverData['vehicleType'] ?? '',
+                                     'vehicleNumber': driverData['vehicleNumber'] ?? '',
+                                     'updatedAt': FieldValue.serverTimestamp(),
+                                    });
+              
                                     onStatusChanged('রাইড গ্রহণ করা হয়েছে');
 
                                     if (!context.mounted) return;
