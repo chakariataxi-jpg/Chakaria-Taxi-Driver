@@ -697,6 +697,8 @@ class ProfileTab extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final user = FirebaseAuth.instance.currentUser;
+
     return SafeArea(
       child: ListView(
         padding: const EdgeInsets.all(18),
@@ -714,36 +716,54 @@ class ProfileTab extends StatelessWidget {
           const SizedBox(height: 12),
           const Center(
             child: Text(
-              'ড্রাইভারের নাম',
+              'ড্রাইভারের প্রোফাইল',
               style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
             ),
           ),
-          const Center(child: Text('মোবাইল নম্বর যোগ করা হয়নি')),
+          Center(
+            child: Text(user?.phoneNumber ?? 'মোবাইল নম্বর'),
+          ),
           const SizedBox(height: 20),
+
           ProfileMenu(
             icon: Icons.person_outline,
             title: 'ব্যক্তিগত তথ্য',
-            onTap: () => showMessage(context, 'ব্যক্তিগত তথ্য'),
+            onTap: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => const DriverPersonalInfoPage(),
+                ),
+              );
+            },
           ),
           ProfileMenu(
-            icon: Icons.description_outlined,
-            title: 'ডকুমেন্ট',
-            onTap: () => showMessage(context, 'ডকুমেন্ট'),
+           icon: Icons.description_outlined,
+           title: 'ডকুমেন্ট',
+           onTap: () {
+            Navigator.push(
+             context,
+             MaterialPageRoute(
+              builder: (_) => const
+          DriverDocumentsPage(),
+             ),
+            );
+           },
           ),
           ProfileMenu(
             icon: Icons.help_outline,
             title: 'সহায়তা কেন্দ্র',
-            onTap: () => showMessage(context, 'সহায়তা কেন্দ্র'),
+            onTap: () => showMessage(context, 'সহায়তা কেন্দ্র তৈরি করা হবে'),
           ),
           ProfileMenu(
             icon: Icons.settings_outlined,
             title: 'সেটিংস',
-            onTap: () => showMessage(context, 'সেটিংস'),
+            onTap: () => showMessage(context, 'সেটিংস পেজ তৈরি করা হবে'),
           ),
           ProfileMenu(
             icon: Icons.logout,
             title: 'লগআউট',
-            onTap: () => showMessage(context, 'লগআউট ব্যবস্থা পরে যুক্ত হবে'),
+            onTap: () => showMessage(context, 'লগআউট ব্যবস্থা যুক্ত করা হবে'),
           ),
         ],
       ),
@@ -809,6 +829,428 @@ class VehicleInfoCard extends StatelessWidget {
         title: Text(title),
         subtitle: Text(value),
       ),
+    );
+  }
+}
+
+class DriverPersonalInfoPage extends StatefulWidget {
+  const DriverPersonalInfoPage({super.key});
+
+  @override
+  State<DriverPersonalInfoPage> createState() =>
+      _DriverPersonalInfoPageState();
+}
+
+class _DriverPersonalInfoPageState
+    extends State<DriverPersonalInfoPage> {
+  final nameController = TextEditingController();
+  final phoneController = TextEditingController();
+  final vehicleNumberController = TextEditingController();
+
+  String? vehicleType;
+  bool loading = true;
+  bool saving = false;
+
+  final db = FirebaseFirestore.instance;
+
+  @override
+  void initState() {
+    super.initState();
+    loadDriverInfo();
+  }
+
+  Future<void> loadDriverInfo() async {
+    final user = FirebaseAuth.instance.currentUser;
+
+    if (user == null) {
+      setState(() => loading = false);
+      return;
+    }
+
+    try {
+      final doc = await db.collection('drivers').doc(user.uid).get();
+
+      if (doc.exists) {
+        final data = doc.data()!;
+
+        nameController.text = data['name'] ?? '';
+        phoneController.text =
+            data['phone'] ?? user.phoneNumber ?? '';
+        vehicleNumberController.text =
+            data['vehicleNumber'] ?? '';
+
+        final savedType = data['vehicleType'];
+        if (['কার', 'CNG', 'ইজিবাইক', 'বাইক'].contains(savedType)) {
+          vehicleType = savedType;
+        }
+      } else {
+        phoneController.text = user.phoneNumber ?? '';
+      }
+    } catch (e) {
+      if (mounted) {
+        showMessage(context, 'তথ্য লোড করা যায়নি');
+      }
+    }
+
+    if (mounted) {
+      setState(() => loading = false);
+    }
+  }
+
+  Future<void> saveDriverInfo() async {
+    final user = FirebaseAuth.instance.currentUser;
+
+    if (user == null) {
+      showMessage(context, 'আগে লগইন করুন');
+      return;
+    }
+
+    if (nameController.text.trim().isEmpty ||
+        phoneController.text.trim().isEmpty ||
+        vehicleType == null ||
+        vehicleNumberController.text.trim().isEmpty) {
+      showMessage(context, 'সব তথ্য পূরণ করুন');
+      return;
+    }
+
+    setState(() => saving = true);
+
+    try {
+      await db.collection('drivers').doc(user.uid).set({
+        'name': nameController.text.trim(),
+        'phone': phoneController.text.trim(),
+        'vehicleType': vehicleType,
+        'vehicleNumber': vehicleNumberController.text.trim(),
+        'updatedAt': FieldValue.serverTimestamp(),
+      }, SetOptions(merge: true));
+
+      if (mounted) {
+        showMessage(context, 'ব্যক্তিগত তথ্য সংরক্ষণ হয়েছে');
+      }
+    } catch (e) {
+      if (mounted) {
+        showMessage(context, 'সংরক্ষণ হয়নি: $e');
+      }
+    }
+
+    if (mounted) {
+      setState(() => saving = false);
+    }
+  }
+
+  @override
+  void dispose() {
+    nameController.dispose();
+    phoneController.dispose();
+    vehicleNumberController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (loading) {
+      return const Scaffold(
+        body: Center(child: CircularProgressIndicator()),
+      );
+    }
+
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('ব্যক্তিগত তথ্য'),
+        backgroundColor: green,
+        foregroundColor: Colors.white,
+      ),
+      body: ListView(
+        padding: const EdgeInsets.all(18),
+        children: [
+          TextField(
+            controller: nameController,
+            decoration: const InputDecoration(
+              labelText: 'ড্রাইভারের নাম',
+              border: OutlineInputBorder(),
+              prefixIcon: Icon(Icons.person),
+            ),
+          ),
+          const SizedBox(height: 16),
+
+          TextField(
+            controller: phoneController,
+            keyboardType: TextInputType.phone,
+            decoration: const InputDecoration(
+              labelText: 'মোবাইল নম্বর',
+              border: OutlineInputBorder(),
+              prefixIcon: Icon(Icons.phone),
+            ),
+          ),
+          const SizedBox(height: 16),
+
+          DropdownButtonFormField<String>(
+            value: vehicleType,
+            decoration: const InputDecoration(
+              labelText: 'গাড়ির ধরন',
+              border: OutlineInputBorder(),
+            ),
+            items: ['কার', 'CNG', 'ইজিবাইক', 'বাইক']
+                .map((type) => DropdownMenuItem(
+                      value: type,
+                      child: Text(type),
+                    ))
+                .toList(),
+            onChanged: (value) {
+              setState(() => vehicleType = value);
+            },
+          ),
+          const SizedBox(height: 16),
+
+          TextField(
+            controller: vehicleNumberController,
+            decoration: const InputDecoration(
+              labelText: 'গাড়ির রেজিস্ট্রেশন নম্বর',
+              border: OutlineInputBorder(),
+              prefixIcon: Icon(Icons.directions_car),
+            ),
+          ),
+          const SizedBox(height: 24),
+
+          ElevatedButton(
+            onPressed: saving ? null : saveDriverInfo,
+            style: ElevatedButton.styleFrom(
+              backgroundColor: green,
+              foregroundColor: Colors.white,
+              minimumSize: const Size(double.infinity, 52),
+            ),
+            child: saving
+                ? const CircularProgressIndicator(color: Colors.white)
+                : const Text('তথ্য সংরক্ষণ করুন'),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class DriverDocumentsPage extends StatefulWidget {
+  const DriverDocumentsPage({super.key});
+
+  @override
+  State<DriverDocumentsPage> createState() =>
+      _DriverDocumentsPageState();
+}
+
+class _DriverDocumentsPageState
+    extends State<DriverDocumentsPage> {
+  final licenseController = TextEditingController();
+  final vehicleNumberController = TextEditingController();
+  final notesController = TextEditingController();
+
+  bool loading = true;
+  bool saving = false;
+  String documentStatus = 'pending';
+
+  final db = FirebaseFirestore.instance;
+
+  @override
+  void initState() {
+    super.initState();
+    loadDocuments();
+  }
+
+  Future<void> loadDocuments() async {
+    final user = FirebaseAuth.instance.currentUser;
+
+    if (user == null) return;
+
+    try {
+      final doc = await db
+          .collection('drivers')
+          .doc(user.uid)
+          .get();
+
+      if (doc.exists) {
+        final data = doc.data()!;
+
+        licenseController.text =
+            data['licenseNumber'] ?? '';
+
+        vehicleNumberController.text =
+            data['vehicleNumber'] ?? '';
+
+        notesController.text =
+            data['documentNotes'] ?? '';
+
+        documentStatus =
+            data['documentStatus'] ?? 'pending';
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('তথ্য লোড হয়নি: $e')),
+        );
+      }
+    }
+
+    if (mounted) {
+      setState(() => loading = false);
+    }
+  }
+
+  Future<void> saveDocuments() async {
+    final user = FirebaseAuth.instance.currentUser;
+
+    if (user == null) return;
+
+    if (licenseController.text.trim().isEmpty ||
+        vehicleNumberController.text.trim().isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('লাইসেন্স ও গাড়ির নম্বর লিখুন'),
+        ),
+      );
+      return;
+    }
+
+    setState(() => saving = true);
+
+    try {
+      await db.collection('drivers').doc(user.uid).set({
+        'licenseNumber': licenseController.text.trim(),
+        'vehicleNumber': vehicleNumberController.text.trim(),
+        'documentNotes': notesController.text.trim(),
+        'documentUpdatedAt': FieldValue.serverTimestamp(),
+      }, SetOptions(merge: true));
+
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('ডকুমেন্টের তথ্য সংরক্ষণ হয়েছে'),
+            backgroundColor: green,
+          ),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('সংরক্ষণ হয়নি: $e')),
+        );
+      }
+    }
+
+    if (mounted) {
+      setState(() => saving = false);
+    }
+  }
+
+  @override
+  void dispose() {
+    licenseController.dispose();
+    vehicleNumberController.dispose();
+    notesController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('আমার ডকুমেন্ট'),
+        backgroundColor: green,
+        foregroundColor: Colors.white,
+      ),
+      body: loading
+          ? const Center(child: CircularProgressIndicator())
+          : SingleChildScrollView(
+              padding: const EdgeInsets.all(20),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text(
+                    'ড্রাইভারের প্রয়োজনীয় কাগজপত্রের তথ্য',
+                    style: TextStyle(fontSize: 16),
+                  ),
+                  const SizedBox(height: 20),
+
+                  TextField(
+                    controller: licenseController,
+                    decoration: const InputDecoration(
+                      labelText: 'ড্রাইভিং লাইসেন্স নম্বর',
+                      border: OutlineInputBorder(),
+                      prefixIcon: Icon(Icons.badge_outlined),
+                    ),
+                  ),
+
+                  const SizedBox(height: 16),
+
+                  TextField(
+                    controller: vehicleNumberController,
+                    decoration: const InputDecoration(
+                      labelText: 'গাড়ির রেজিস্ট্রেশন নম্বর',
+                      border: OutlineInputBorder(),
+                      prefixIcon: Icon(Icons.directions_car),
+                    ),
+                  ),
+
+                  const SizedBox(height: 16),
+
+                  TextField(
+                    controller: notesController,
+                    maxLines: 4,
+                    decoration: const InputDecoration(
+                      labelText: 'অন্যান্য কাগজপত্রের তথ্য',
+                      hintText: 'প্রয়োজনীয় তথ্য লিখুন',
+                      border: OutlineInputBorder(),
+                      alignLabelWithHint: true,
+                    ),
+                  ),
+
+                  const SizedBox(height: 20),
+
+                  Container(
+                    padding: const EdgeInsets.all(14),
+                    decoration: BoxDecoration(
+                      color: Colors.orange.withOpacity(0.10),
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Row(
+                      children: [
+                        const Icon(
+                          Icons.verified_user_outlined,
+                          color: Colors.orange,
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Text(
+                            documentStatus == 'verified'
+                                ? 'যাচাই সম্পন্ন'
+                                : documentStatus == 'rejected'
+                                    ? 'ডকুমেন্ট সংশোধন প্রয়োজন'
+                                    : 'যাচাইয়ের অপেক্ষায়',
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+
+                  const SizedBox(height: 24),
+
+                  SizedBox(
+                    width: double.infinity,
+                    child: ElevatedButton(
+                      onPressed: saving ? null : saveDocuments,
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: green,
+                        foregroundColor: Colors.white,
+                        padding: const EdgeInsets.all(15),
+                      ),
+                      child: saving
+                          ? const CircularProgressIndicator(
+                              color: Colors.white,
+                            )
+                          : const Text('তথ্য সংরক্ষণ করুন'),
+                    ),
+                  ),
+                ],
+              ),
+            ),
     );
   }
 }
@@ -1330,4 +1772,3 @@ class _DriverRideDetailsPageState
     );
   }
 }
-
