@@ -336,13 +336,13 @@ class RideTab extends StatelessWidget {
     return SafeArea(
       child: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
         stream: FirebaseFirestore.instance
-            .collection('bookings')
+            .collection('booking')
             .where('status', isEqualTo: 'requested')
             .snapshots(),
         builder: (context, newSnapshot) {
           return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
             stream: FirebaseFirestore.instance
-                .collection('bookings')
+                .collection('booking')
                 .where('driverId', isEqualTo: user.uid)
                 .snapshots(),
             builder: (context, driverSnapshot) {
@@ -1187,7 +1187,7 @@ class _DriverRideDetailsPageState
 
     try {
       await FirebaseFirestore.instance
-          .collection('bookings')
+          .collection('booking')
           .doc(widget.bookingId)
           .update({
         'status': newStatus,
