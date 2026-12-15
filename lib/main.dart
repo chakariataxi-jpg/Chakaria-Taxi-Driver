@@ -1637,13 +1637,14 @@ class _DriverRideDetailsPageState
     super.initState();
     rideStatus = widget.bookingData['status'] ?? 'accepted';
   }
-
-  Future<void> startLiveTracking() async {
-    final user = FirebaseAuth.instance.currentUser;
-
-    if (user == null) {
-
+  
 Future<void> startLiveTracking() async {
+  final user = FirebaseAuth.instance.currentUser;
+
+  if (user == null) {
+    throw Exception('ড্রাইভার লগইন করা নেই');
+  }
+
   bool serviceEnabled =
       await Geolocator.isLocationServiceEnabled();
 
@@ -1660,32 +1661,33 @@ Future<void> startLiveTracking() async {
 
   if (permission == LocationPermission.denied ||
       permission == LocationPermission.deniedForever) {
-    throw Exception('লোকেশন পারমিশন প্রয়োজন');
+    throw Exception('লোকেশন অনুমতি প্রয়োজন');
   }
 
   await locationSubscription?.cancel();
 
-  final LocationSettings settings = AndroidSettings(
+  final settings = AndroidSettings(
     accuracy: LocationAccuracy.high,
     distanceFilter: 10,
     intervalDuration: const Duration(seconds: 10),
   );
 
-  locationSubscription =
-      Geolocator.getPositionStream(
+  locationSubscription = Geolocator.getPositionStream(
     locationSettings: settings,
-  ).listen((Position position) async {
+  ).listen((position) async {
     try {
       await FirebaseFirestore.instance
-          .collection('booking')
-          .doc(widget.bookingId)
-          .update({
+       .collection('booking')
+       .doc(widget.bookingId)
+       .update({
         'currentLatitude': position.latitude,
         'currentLongitude': position.longitude,
         'locationUpdatedAt': FieldValue.serverTimestamp(),
+        'isTracking': true,
+        'trackingBookingId': widget.bookingId,
       });
     } catch (e) {
-      debugPrint('GPS Update Error: $e');
+      debugPrint('Location update error: $e');
     }
   });
 }
