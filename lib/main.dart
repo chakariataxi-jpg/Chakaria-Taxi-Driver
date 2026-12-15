@@ -1625,21 +1625,6 @@ class DriverRideDetailsPage extends StatefulWidget {
       _DriverRideDetailsPageState();
 }
 
-class DriverRideDetailsPage extends StatefulWidget {
-  final Map<String, dynamic> bookingData;
-  final String bookingId;
-
-  const DriverRideDetailsPage({
-    super.key,
-    required this.bookingData,
-    required this.bookingId,
-  });
-
-  @override
-  State<DriverRideDetailsPage> createState() =>
-      _DriverRideDetailsPageState();
-}
-
 class _DriverRideDetailsPageState
     extends State<DriverRideDetailsPage> {
   late String rideStatus;
