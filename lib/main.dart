@@ -1625,58 +1625,168 @@ class DriverRideDetailsPage extends StatefulWidget {
       _DriverRideDetailsPageState();
 }
 
+class DriverRideDetailsPage extends StatefulWidget {
+  final Map<String, dynamic> bookingData;
+  final String bookingId;
+
+  const DriverRideDetailsPage({
+    super.key,
+    required this.bookingData,
+    required this.bookingId,
+  });
+
+  @override
+  State<DriverRideDetailsPage> createState() =>
+      _DriverRideDetailsPageState();
+}
+
 class _DriverRideDetailsPageState
     extends State<DriverRideDetailsPage> {
   late String rideStatus;
   bool loading = false;
 
+  StreamSubscription<Position>? locationSubscription;
+
   @override
   void initState() {
-   super.initState();
-   rideStatus = widget.bookingData['status'] ?? 'accepted';
-}
+    super.initState();
+    rideStatus = widget.bookingData['status'] ?? 'accepted';
+  }
 
-  Future<void> updateRideStatus(String newStatus) async {
-    if (loading) return;
+  Future<void> startLiveTracking() async {
+    final user = FirebaseAuth.instance.currentUser;
 
-    setState(() {
-      loading = true;
+    if (user == null) {
+      throw Exception('ড্রাইভার লগইন নেই');
+    }
+
+    bool serviceEnabled =
+        await Geolocator.isLocationServiceEnabled();
+
+    if (!serviceEnabled) {
+      throw Exception('ফোনের GPS চালু করুন');
+    }
+
+    LocationPermission permission =
+        await Geolocator.checkPermission();
+
+    if (permission == LocationPermission.denied) {
+      permission = await Geolocator.requestPermission();
+    }
+
+    if (permission == LocationPermission.denied ||
+        permission == LocationPermission.deniedForever) {
+      throw Exception('লোকেশন অনুমতি প্রয়োজন');
+    }
+
+    await locationSubscription?.cancel();
+
+    final settings = AndroidSettings(
+      accuracy: LocationAccuracy.high,
+      distanceFilter: 10,
+      intervalDuration: const Duration(seconds: 10),
+    );
+
+    locationSubscription =
+        Geolocator.getPositionStream(
+      locationSettings: settings,
+    ).listen((position) async {
+      try {
+        await FirebaseFirestore.instance
+            .collection('drivers')
+            .doc(user.uid)
+            .update({
+          'currentLatitude': position.latitude,
+          'currentLongitude': position.longitude,
+          'locationUpdatedAt': FieldValue.serverTimestamp(),
+          'isTracking': true,
+          'trackingBookingId': widget.bookingId,
+        });
+      } catch (e) {
+        debugPrint('Location update error: $e');
+      }
+    });
+  }
+
+  Future<void> stopLiveTracking() async {
+    await locationSubscription?.cancel();
+    locationSubscription = null;
+
+    final user = FirebaseAuth.instance.currentUser;
+
+    if (user != null) {
+      await FirebaseFirestore.instance
+          .collection('drivers')
+          .doc(user.uid)
+          .update({
+        'isTracking': false,
+        'trackingBookingId': FieldValue.delete(),
+        'locationUpdatedAt': FieldValue.serverTimestamp(),
+      });
+    }
+  }
+
+ Future<void> updateRideStatus(String newStatus) async {
+  if (loading) return;
+
+  setState(() {
+    loading = true;
+  });
+
+  try {
+    // প্রথমে বুকিংয়ের অবস্থা পরিবর্তন
+    await FirebaseFirestore.instance
+        .collection('booking')
+        .doc(widget.bookingId)
+        .update({
+      'status': newStatus,
+      'updatedAt': FieldValue.serverTimestamp(),
     });
 
-    try {
-      await FirebaseFirestore.instance
-          .collection('booking')
-          .doc(widget.bookingId)
-          .update({
-        'status': newStatus,
-        'updatedAt': FieldValue.serverTimestamp(),
-      });
+    if (!mounted) return;
 
-      if (!mounted) return;
+    setState(() {
+      rideStatus = newStatus;
+    });
 
-      setState(() {
-        rideStatus = newStatus;
-        loading = false;
-      });
-
-      showMessage(
-        context,
-        newStatus == 'started'
-            ? 'যাত্রা শুরু হয়েছে'
-            : 'যাত্রা সম্পন্ন হয়েছে',
-      );
-    } catch (e) {
-      if (!mounted) return;
-
-      setState(() {
-        loading = false;
-      });
-
-      showMessage(
-        context,
-        'অবস্থা পরিবর্তন করা যায়নি: $e',
-      );
+    // যাত্রা শুরু হলে GPS চালু
+    if (newStatus == 'started') {
+      await startLiveTracking();
     }
+
+    // যাত্রা সম্পন্ন হলে GPS বন্ধ
+    if (newStatus == 'completed') {
+      await stopLiveTracking();
+    }
+
+    if (!mounted) return;
+
+    setState(() {
+      loading = false;
+    });
+
+    showMessage(
+      context,
+      newStatus == 'started'
+          ? 'যাত্রা শুরু হয়েছে, লাইভ ট্র্যাকিং চালু'
+          : 'যাত্রা সম্পন্ন হয়েছে, ট্র্যাকিং বন্ধ',
+    );
+
+  } catch (e) {
+    if (!mounted) return;
+
+    setState(() {
+      loading = false;
+    });
+
+    showMessage(context, 'সমস্যা হয়েছে: $e');
+  }
+} 
+
+  @override
+  void dispose() {
+    locationSubscription?.cancel();
+    super.dispose();
   }
 
   @override
@@ -1698,9 +1808,7 @@ class _DriverRideDetailsPageState
               color: green,
             ),
           ),
-
           const SizedBox(height: 20),
-
           Text(
             'বর্তমান অবস্থা: $rideStatus',
             style: const TextStyle(
@@ -1708,38 +1816,27 @@ class _DriverRideDetailsPageState
               fontWeight: FontWeight.bold,
             ),
           ),
-
           const SizedBox(height: 20),
-
           Text(
             'যাত্রা শুরু: ${widget.bookingData['pickup'] ?? ''}',
           ),
-
           const SizedBox(height: 15),
-
           Text(
             'গন্তব্য: ${widget.bookingData['destination'] ?? ''}',
           ),
-
           const SizedBox(height: 15),
-
           Text(
             'গাড়ি: ${widget.bookingData['vehicle'] ?? ''}',
           ),
-
           const SizedBox(height: 15),
-
           Text(
             'পেমেন্ট: ${widget.bookingData['payment'] ?? ''}',
           ),
-
           const SizedBox(height: 30),
-
           if (loading)
             const Center(
               child: CircularProgressIndicator(),
             ),
-
           if (!loading && rideStatus == 'accepted')
             SizedBox(
               width: double.infinity,
@@ -1748,7 +1845,6 @@ class _DriverRideDetailsPageState
                 child: const Text('যাত্রা শুরু করুন'),
               ),
             ),
-
           if (!loading && rideStatus == 'started')
             SizedBox(
               width: double.infinity,
@@ -1757,7 +1853,6 @@ class _DriverRideDetailsPageState
                 child: const Text('যাত্রা সম্পন্ন করুন'),
               ),
             ),
-
           if (rideStatus == 'completed')
             const Center(
               child: Text(
