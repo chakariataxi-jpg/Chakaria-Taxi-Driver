@@ -1642,56 +1642,53 @@ class _DriverRideDetailsPageState
     final user = FirebaseAuth.instance.currentUser;
 
     if (user == null) {
-      throw Exception('ড্রাইভার লগইন নেই');
-    }
 
-    bool serviceEnabled =
-        await Geolocator.isLocationServiceEnabled();
+Future<void> startLiveTracking() async {
+  bool serviceEnabled =
+      await Geolocator.isLocationServiceEnabled();
 
-    if (!serviceEnabled) {
-      throw Exception('ফোনের GPS চালু করুন');
-    }
-
-    LocationPermission permission =
-        await Geolocator.checkPermission();
-
-    if (permission == LocationPermission.denied) {
-      permission = await Geolocator.requestPermission();
-    }
-
-    if (permission == LocationPermission.denied ||
-        permission == LocationPermission.deniedForever) {
-      throw Exception('লোকেশন অনুমতি প্রয়োজন');
-    }
-
-    await locationSubscription?.cancel();
-
-    final settings = AndroidSettings(
-      accuracy: LocationAccuracy.high,
-      distanceFilter: 10,
-      intervalDuration: const Duration(seconds: 10),
-    );
-
-    locationSubscription =
-        Geolocator.getPositionStream(
-      locationSettings: settings,
-    ).listen((position) async {
-      try {
-        await FirebaseFirestore.instance
-            .collection('drivers')
-            .doc(user.uid)
-            .update({
-          'currentLatitude': position.latitude,
-          'currentLongitude': position.longitude,
-          'locationUpdatedAt': FieldValue.serverTimestamp(),
-          'isTracking': true,
-          'trackingBookingId': widget.bookingId,
-        });
-      } catch (e) {
-        debugPrint('Location update error: $e');
-      }
-    });
+  if (!serviceEnabled) {
+    throw Exception('মোবাইলের GPS চালু করুন');
   }
+
+  LocationPermission permission =
+      await Geolocator.checkPermission();
+
+  if (permission == LocationPermission.denied) {
+    permission = await Geolocator.requestPermission();
+  }
+
+  if (permission == LocationPermission.denied ||
+      permission == LocationPermission.deniedForever) {
+    throw Exception('লোকেশন পারমিশন প্রয়োজন');
+  }
+
+  await locationSubscription?.cancel();
+
+  final LocationSettings settings = AndroidSettings(
+    accuracy: LocationAccuracy.high,
+    distanceFilter: 10,
+    intervalDuration: const Duration(seconds: 10),
+  );
+
+  locationSubscription =
+      Geolocator.getPositionStream(
+    locationSettings: settings,
+  ).listen((Position position) async {
+    try {
+      await FirebaseFirestore.instance
+          .collection('booking')
+          .doc(widget.bookingId)
+          .update({
+        'currentLatitude': position.latitude,
+        'currentLongitude': position.longitude,
+        'locationUpdatedAt': FieldValue.serverTimestamp(),
+      });
+    } catch (e) {
+      debugPrint('GPS Update Error: $e');
+    }
+  });
+}
 
   Future<void> stopLiveTracking() async {
     await locationSubscription?.cancel();
