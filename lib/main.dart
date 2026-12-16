@@ -1679,12 +1679,10 @@ Future<void> startLiveTracking() async {
       await FirebaseFirestore.instance
        .collection('booking')
        .doc(widget.bookingId)
-       .update({
+             .update({
         'currentLatitude': position.latitude,
         'currentLongitude': position.longitude,
         'locationUpdatedAt': FieldValue.serverTimestamp(),
-        'isTracking': true,
-        'trackingBookingId': widget.bookingId,
       });
     } catch (e) {
       debugPrint('Location update error: $e');
