@@ -365,17 +365,20 @@ class RideTab extends StatelessWidget {
 
               final activeRides = <QueryDocumentSnapshot<Map<String, dynamic>>>[];
               final completedRides = <QueryDocumentSnapshot<Map<String, dynamic>>>[];
+              final cancelledRides = <QueryDocumentSnapshot<Map<String, dynamic>>>[];
 
               for (final ride in driverSnapshot.data!.docs) {
-                final rideStatus = ride.data()['status'];
+               final rideStatus = ride.data()['status'];
 
-                if (rideStatus == 'accepted' ||
-                    rideStatus == 'started') {
+               if (rideStatus == 'accepted' ||
+                   rideStatus == 'started') {
                   activeRides.add(ride);
-                } else if (rideStatus == 'completed') {
-                  completedRides.add(ride);
-                }
-              }
+                 } else if (rideStatus == 'completed') {
+                   completedRides.add(ride);
+                 } else if (rideStatus == 'cancelled') {
+                  cancelledRides.add(ride);
+                 }
+               }
 
               return ListView(
                 padding: const EdgeInsets.all(18),
@@ -609,7 +612,6 @@ class RideTab extends StatelessWidget {
                       ),
                     );
                   }),
-
                   const SizedBox(height: 20),
 
                   const Text(
@@ -651,6 +653,54 @@ class RideTab extends StatelessWidget {
                       ),
                     );
                   }),
+                  const SizedBox(height: 20),
+
+                  const Text(
+                   'বাতিল রাইড',
+                   style: TextStyle(
+                    fontSize: 23,
+                    fontWeight: FontWeight.bold,
+                    color: Colors.red,
+                   ),
+                  ),
+
+                  const SizedBox(height: 12),
+
+                  if (cancelledRides.isEmpty)
+                 const Card(
+                  child: Padding(
+                   padding: EdgeInsets.all(16),
+                    child: Text('এখনো কোনো বাতিল রাইড নেই।'),
+                  ),
+                 ),
+
+                ...cancelledRides.map((ride) {
+                 final data = ride.data();
+
+                 final cancelledBy =
+                   (data['cancelledBy'] ?? '').toString();
+
+                 return Card(
+                  margin: const EdgeInsets.only(bottom: 12),
+                  child: ListTile(
+                   leading: const Icon(
+                    Icons.cancel,
+                    color: Colors.red,
+                 ),
+                 title: Text(
+                  '${data['pickup'] ?? ''} → ${data['destination'] ?? ''}',
+                 ),
+                 subtitle: Text(
+                  'গাড়ি: ${data['vehicle'] ?? ''}\n'
+                  'অবস্থা: রাইড বাতিল\n'
+                  'বাতিল করেছেন: '
+                  '${cancelledBy == 'passenger' ? 'যাত্রী' :
+               cancelledBy == 'driver' ? 'ড্রাইভার' : 'তথ্য নেই'}',
+                 ),
+                 isThreeLine: true,
+                ),
+               );
+              }),
                 ],
               );
             },
