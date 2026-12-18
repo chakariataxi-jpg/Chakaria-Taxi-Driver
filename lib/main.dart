@@ -1896,84 +1896,138 @@ Future<void> startLiveTracking() async {
     locationSubscription?.cancel();
     super.dispose();
   }
-
+  
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('রাইডের বিস্তারিত'),
-        backgroundColor: green,
-        foregroundColor: Colors.white,
-      ),
-      body: ListView(
-        padding: const EdgeInsets.all(20),
-        children: [
-          const Text(
-            'রাইডের তথ্য',
-            style: TextStyle(
-              fontSize: 23,
-              fontWeight: FontWeight.bold,
-              color: green,
+    return StreamBuilder<DocumentSnapshot>(
+      stream: FirebaseFirestore.instance
+          .collection('booking')
+          .doc(widget.bookingId)
+          .snapshots(),
+      builder: (context, snapshot) {
+        if (snapshot.hasError) {
+          return const Scaffold(
+            body: Center(
+              child: Text('রাইডের তথ্য লোড করতে সমস্যা হয়েছে'),
             ),
-          ),
-          const SizedBox(height: 20),
-          Text(
-            'বর্তমান অবস্থা: $rideStatus',
-            style: const TextStyle(
-              fontSize: 18,
-              fontWeight: FontWeight.bold,
-            ),
-          ),
-          const SizedBox(height: 20),
-          Text(
-            'যাত্রা শুরু: ${widget.bookingData['pickup'] ?? ''}',
-          ),
-          const SizedBox(height: 15),
-          Text(
-            'গন্তব্য: ${widget.bookingData['destination'] ?? ''}',
-          ),
-          const SizedBox(height: 15),
-          Text(
-            'গাড়ি: ${widget.bookingData['vehicle'] ?? ''}',
-          ),
-          const SizedBox(height: 15),
-          Text(
-            'পেমেন্ট: ${widget.bookingData['payment'] ?? ''}',
-          ),
-          const SizedBox(height: 30),
-          if (loading)
-            const Center(
+          );
+        }
+
+        if (!snapshot.hasData) {
+          return const Scaffold(
+            body: Center(
               child: CircularProgressIndicator(),
             ),
-          if (!loading && rideStatus == 'accepted')
-            SizedBox(
-              width: double.infinity,
-              child: FilledButton(
-                onPressed: () => updateRideStatus('started'),
-                child: const Text('যাত্রা শুরু করুন'),
-              ),
+          );
+        }
+
+        if (!snapshot.data!.exists) {
+          return const Scaffold(
+            body: Center(
+              child: Text('রাইডটি পাওয়া যায়নি'),
             ),
-          if (!loading && rideStatus == 'started')
-            SizedBox(
-              width: double.infinity,
-              child: FilledButton(
-                onPressed: () => updateRideStatus('completed'),
-                child: const Text('যাত্রা সম্পন্ন করুন'),
-              ),
-            ),
-          if (rideStatus == 'completed')
-            const Center(
-              child: Text(
-                'রাইড সফলভাবে সম্পন্ন হয়েছে!',
+          );
+        }
+
+        final data =
+            snapshot.data!.data() as Map<String, dynamic>;
+
+        final currentStatus = data['status'] ?? 'accepted';
+
+        return Scaffold(
+          appBar: AppBar(
+            title: const Text('রাইডের বিস্তারিত'),
+            backgroundColor: green,
+            foregroundColor: Colors.white,
+          ),
+          body: ListView(
+            padding: const EdgeInsets.all(20),
+            children: [
+              const Text(
+                'রাইডের তথ্য',
                 style: TextStyle(
-                  fontSize: 20,
+                  fontSize: 23,
                   fontWeight: FontWeight.bold,
                   color: green,
                 ),
               ),
-            ),
-        ],
-      ),
+              const SizedBox(height: 20),
+
+              if (currentStatus == 'cancelled')
+                const Card(
+                  color: Color(0xFFFFEBEE),
+                  child: Padding(
+                    padding: EdgeInsets.all(16),
+                    child: Text(
+                      'যাত্রী রাইড বাতিল করেছেন',
+                      style: TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.bold,
+                       color: Colors.red,
+                      ),
+                    ),
+                  ),
+                )
+              else
+                Text(
+                  'বর্তমান অবস্থা: $currentStatus',
+                  style: const TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+
+              const SizedBox(height: 20),
+
+              Text('যাত্রা শুরু: ${data['pickup'] ?? ''}'),
+              const SizedBox(height: 15),
+
+              Text('গন্তব্য: ${data['destination'] ?? ''}'),
+              const SizedBox(height: 15),
+ 
+              Text('গাড়ি: ${data['vehicle'] ?? ''}'),
+              const SizedBox(height: 15),
+
+              Text('পেমেন্ট: ${data['payment'] ?? ''}'),
+              const SizedBox(height: 30),
+
+              if (loading)
+                const Center(
+                  child: CircularProgressIndicator(),
+                ),
+
+              if (!loading && currentStatus == 'accepted')
+                SizedBox(
+                  width: double.infinity,
+                  child: FilledButton(
+                    onPressed: () => updateRideStatus('started'),
+                    child: const Text('যাত্রা শুরু করুন'),
+                  ),
+                ),
+ 
+              if (!loading && currentStatus == 'started')
+                SizedBox(
+                  width: double.infinity,
+                  child: FilledButton(
+                    onPressed: () => updateRideStatus('completed'),
+                    child: const Text('যাত্রা সম্পন্ন করুন'),
+                  ),
+                ),
+
+              if (currentStatus == 'completed')
+                const Center(
+                  child: Text(
+                    'রাইড সফলভাবে সম্পন্ন হয়েছে!',
+                    style: TextStyle(
+                      fontSize: 20,
+                      fontWeight: FontWeight.bold,
+                      color: green,
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        );
+      },
     );
   }
-}
