@@ -518,7 +518,7 @@ class RideTab extends StatelessWidget {
                           'অবস্থা: ${data['status']}',
                         ),
                         isThreeLine: true,
-                        g: data['status'] == 'accepted'
+                        trailing: data['status'] == 'accepted'
                          ? IconButton(
                             tooltip: 'রাইড বাতিল করুন',
                             icon: const Icon(
