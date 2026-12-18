@@ -518,7 +518,83 @@ class RideTab extends StatelessWidget {
                           'অবস্থা: ${data['status']}',
                         ),
                         isThreeLine: true,
-                        trailing: const Icon(Icons.arrow_forward_ios),
+                        g: data['status'] == 'accepted'
+                         ? IconButton(
+                            tooltip: 'রাইড বাতিল করুন',
+                            icon: const Icon(
+                             Icons.cancel_outlined,
+                             color: Colors.red,
+                             size: 30,
+                            ),
+                            onPressed: () async {
+                             final confirm = await showDialog<bool>(
+                              context: context,
+                               builder: (dialogContext) => AlertDialog(
+                                title: const Text('রাইড বাতিল করবেন?'),
+                                 content: const Text(
+                                  'আপনি কি এই রাইডটি বাতিল করতে চান?',
+                                ),
+                                actions: [
+                                 TextButton(
+                                  onPressed: () =>
+                                    Navigator.pop(dialogContext, false),
+                                  child: const Text('না'),
+                                 ),
+                                 FilledButton(
+                                  onPressed: () =>
+                                    Navigator.pop(dialogContext, true),
+                                  style: FilledButton.styleFrom(
+                                   backgroundColor: Colors.red,
+                                  ),
+                                  child: const Text('হ্যাঁ, বাতিল করুন'),
+                                 ),
+                                ],
+                               ),
+                              );
+
+                              if (confirm != true) return;
+
+                              try {
+                               await FirebaseFirestore.instance.runTransaction(
+                                (transaction) async {
+                                 final snapshot =
+                                   await transaction.get(ride.reference);
+
+                                 if (!snapshot.exists) {
+                                  throw Exception('রাইড পাওয়া যায়নি');
+                                 }
+
+                                 final currentData = snapshot.data()!;
+
+                                 if (currentData['driverId'] != user.uid ||
+                                     currentData['status'] != 'accepted') {
+                                  throw Exception(
+                                   'এই রাইডটি এখন বাতিল করা যাবে না',
+                                 );
+                                }
+
+                                transaction.update(ride.reference, {
+                                 'status': 'cancelled',
+                                 'cancelledBy': 'driver',
+                                 'cancelledAt':
+                                   FieldValue.serverTimestamp(),
+                                 'updatedAt':
+                                   FieldValue.serverTimestamp(),
+                                });
+                               },
+                              );
+
+                              if (!context.mounted) return;
+
+                              showMessage(context, 'রাইড বাতিল করা হয়েছে');
+                             } catch (e) {
+                              if (!context.mounted) return;
+
+                             showMessage(context, 'রাইড বাতিল হয়নি: $e');
+                            }
+                           },
+                          )
+                        : const Icon(Icons.arrow_forward_ios),
                         onTap: () {
                           Navigator.push(
                             context,
